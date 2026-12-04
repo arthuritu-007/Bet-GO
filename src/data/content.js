@@ -8,7 +8,7 @@ export const routes = [
     title: 'Fundamentos',
     tag: 'Nivel 1',
     description: 'Qué son las apuestas deportivas, las cuotas y la probabilidad básica.',
-    color: '#C8F169',
+    color: '#5B9CFF',
     lessons: [
       {
         id: 'f-1',
@@ -103,7 +103,7 @@ export const routes = [
     title: 'Probabilidad',
     tag: 'Nivel 2',
     description: 'Probabilidad implícita, probabilidad matemática, riesgo y valor esperado.',
-    color: '#73E2B4',
+    color: '#38BDF8',
     lessons: [
       {
         id: 'p-1',
@@ -170,7 +170,7 @@ export const routes = [
     title: 'Estadística deportiva',
     tag: 'Nivel 3',
     description: 'Promedios, tendencias, rendimiento de equipos e interpretación de datos.',
-    color: '#8EB9FF',
+    color: '#22D3EE',
     lessons: [
       {
         id: 'e-1',
@@ -237,7 +237,7 @@ export const routes = [
     title: 'Análisis',
     tag: 'Nivel 4',
     description: 'Comparación de equipos, interpretación de datos y análisis de escenarios.',
-    color: '#C1A0FF',
+    color: '#A5B4FC',
     lessons: [
       {
         id: 'a-1',
@@ -304,7 +304,7 @@ export const routes = [
     title: 'Simulación',
     tag: 'Nivel 5',
     description: 'Aplica lo aprendido con escenarios y saldo virtual BG.',
-    color: '#FFC28B',
+    color: '#93C5FD',
     lessons: [
       {
         id: 's-1',

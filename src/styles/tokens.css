@@ -1,25 +1,25 @@
 :root {
-  --bg: #0b120e;
-  --bg-deep: #070c09;
-  --panel: #121a15;
-  --panel-2: #18241d;
-  --panel-3: #1e2d24;
-  --line: #24352b;
-  --line-soft: #1b281f;
-  --text: #eaf3ec;
+  --bg: #0b1220;
+  --bg-deep: #070d18;
+  --panel: #121b2b;
+  --panel-2: #182338;
+  --panel-3: #1e2c45;
+  --line: #27374f;
+  --line-soft: #1c2a3f;
+  --text: #e8eef7;
   --text-strong: #ffffff;
-  --muted: #8fa396;
-  --muted-2: #6d7f73;
-  --accent: #c8f169;
-  --accent-strong: #b4e34e;
-  --accent-ink: #14200a;
-  --mint: #73e2b4;
-  --mint-dim: #2c4a3c;
+  --muted: #8fa0b8;
+  --muted-2: #6b7c93;
+  --accent: #5b9cff;
+  --accent-strong: #4285f4;
+  --accent-ink: #071224;
+  --mint: #38bdf8;
+  --mint-dim: #23436b;
   --blue: #8eb9ff;
-  --purple: #c1a0ff;
+  --purple: #a5b4fc;
   --orange: #ffc28b;
   --danger: #ff8478;
-  --shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+  --shadow: 0 18px 50px rgba(3, 10, 24, 0.45);
   --radius: 14px;
   --radius-lg: 18px;
   --sidebar-w: 252px;
@@ -114,7 +114,7 @@ img {
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #27382e;
+  background: #2a3b55;
   border-radius: 8px;
 }
 ::-webkit-scrollbar-track {

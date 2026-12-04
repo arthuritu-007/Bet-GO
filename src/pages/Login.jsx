@@ -1,20 +1,34 @@
 import { useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Loader2, ShieldAlert } from 'lucide-react'
+import { useAuth } from '../hooks/useAuth.jsx'
 
-export default function Login({ onEnter }) {
+export default function Login({ notify }) {
+  const { refreshUser, login, register } = useAuth()
   const [mode, setMode] = useState('login') // login | register
-  const [name, setName] = useState('')
+  const [nombre, setNombre] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault()
-    onEnter({
-      name: (mode === 'register' ? name : email.split('@')[0] || 'Estudiante').replace(/[._-]/g, ' ').trim() || 'Estudiante',
-      email: email || 'alumno@betgo.demo',
-      mode: 'learn',
-    })
+    setError(null)
+    setBusy(true)
+    try {
+      if (mode === 'register') {
+        await register(nombre.trim(), email.trim(), password)
+      } else {
+        await login(email.trim(), password)
+      }
+      await refreshUser()
+      notify?.(mode === 'register' ? 'Cuenta creada correctamente' : 'Sesión iniciada')
+    } catch (err) {
+      setError(err.message || 'No se pudo completar la operación')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -49,18 +63,18 @@ export default function Login({ onEnter }) {
 
       <section className="auth-form-panel">
         <div className="auth-form-wrap">
-          <span className="auth-kicker">BIENVENIDO A BETGO</span>
+          <span className="auth-kicker">{mode === 'login' ? 'ACCESO A LA PLATAFORMA' : 'NUEVA CUENTA'}</span>
           <h2>{mode === 'login' ? 'Continúa aprendiendo.' : 'Empieza tu recorrido.'}</h2>
           <p className="auth-sub">
             {mode === 'login'
-              ? 'Accede al prototipo y descubre tu punto de partida.'
-              : 'Crea tu perfil local para guardar el avance en este navegador.'}
+              ? 'Entra con tu correo y contraseña para retomar tu progreso.'
+              : 'Crea tu cuenta para guardar XP, niveles y avance de aprendizaje.'}
           </p>
           <form className="auth-form" onSubmit={submit}>
             {mode === 'register' ? (
               <label className="field">
-                <span>Nombre visible</span>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Cómo te llamamos" autoComplete="name" required />
+                <span>Nombre completo</span>
+                <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Tu nombre" autoComplete="name" required minLength={2} maxLength={60} />
               </label>
             ) : null}
             <label className="field">
@@ -69,9 +83,10 @@ export default function Login({ onEnter }) {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="alumno@betgo.demo"
+                placeholder="nombre@correo.com"
                 autoComplete="email"
                 required
+                maxLength={120}
               />
             </label>
             <label className="field">
@@ -81,39 +96,46 @@ export default function Login({ onEnter }) {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Ingresa una contraseña"
+                  placeholder={mode === 'register' ? 'Mínimo 8 caracteres' : 'Tu contraseña'}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   required
+                  minLength={8}
+                  maxLength={72}
                 />
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowPassword((v) => !v)}>
                   {showPassword ? 'Ocultar' : 'Ver'}
                 </button>
               </div>
             </label>
-            {mode === 'register' ? (
-              <p className="auth-local-note">
-                Este registro es una demostración local. No se envían ni verifican credenciales y no existe una cuenta real.
+
+            {error ? (
+              <p className="auth-local-note" style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}>
+                {error}
               </p>
             ) : null}
-            <button className="auth-submit" type="submit">
-              {mode === 'login' ? 'Entrar' : 'Crear perfil'} <ArrowRight size={15} />
+
+            <button className="auth-submit" type="submit" disabled={busy}>
+              {busy ? <Loader2 size={15} className="spin" /> : null}
+              {mode === 'login' ? 'Entrar' : 'Crear cuenta'} <ArrowRight size={15} />
             </button>
           </form>
-          <button
-            type="button"
-            className="auth-demo"
-            onClick={() => onEnter({ name: 'Pengü', email: 'alumno@betgo.demo', mode: 'learn' })}
-          >
-            <strong>Cuenta de demostración</strong>
-            <span>Completar datos de prueba</span>
-          </button>
+
           <div className="auth-switch">
-            {mode === 'login' ? '¿Primera vez en BetGO?' : '¿Ya tienes un perfil?'}{' '}
-            <button type="button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
-              {mode === 'login' ? 'Crear registro' : 'Volver al acceso'}
+            {mode === 'login' ? '¿Aún no tienes cuenta?' : '¿Ya tienes una cuenta?'}{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === 'login' ? 'register' : 'login')
+                setError(null)
+              }}
+            >
+              {mode === 'login' ? 'Regístrate' : 'Iniciar sesión'}
             </button>
           </div>
-          <p className="auth-note">Acceso simulado para presentar el proyecto.</p>
+
+          <p className="auth-note row" style={{ justifyContent: 'center', gap: 6 }}>
+            <ShieldAlert size={13} /> Plataforma educativa 18+ · el saldo virtual BG no es dinero real.
+          </p>
         </div>
       </section>
     </div>

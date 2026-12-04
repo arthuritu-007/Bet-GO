@@ -1,92 +1,81 @@
-import { useMemo, useState } from 'react'
-import { Activity, Wallet, TrendingUp, TrendingDown, Info } from 'lucide-react'
-import { featuredMatch, liveMatches, upcomingMatches } from '../data/sports.js'
-import { PageHeader, Card, Button, Tag, ProgressBar, SectionHeader, EmptyState } from '../components/ui.jsx'
-import { probabilityFromOdd, expectedValue, formatNumber, formatDate } from '../utils/format.js'
+import { useState } from 'react'
+import { Activity, Wallet, TrendingUp, TrendingDown, Info, Loader2, History, Radio } from 'lucide-react'
+import { useApi } from '../hooks/useAuth.jsx'
+import { api, xpLabel } from '../api/client.js'
+import { probabilityFromOdd, expectedValue, formatDate } from '../utils/format.js'
+import { PageHeader, Card, Button, Tag, ProgressBar, EmptyState } from '../components/ui.jsx'
+import Ventana from '../components/Ventana.jsx'
 
-const pool = [
-  {
-    id: 'sim-fx',
-    label: `${featuredMatch.home.name} vs ${featuredMatch.away.name}`,
-    league: featuredMatch.league,
-    odds: featuredMatch.odds,
-    options: [
-      { id: 'home', label: `Victoria ${featuredMatch.home.code}` },
-      { id: 'draw', label: 'Empate' },
-      { id: 'away', label: `Victoria ${featuredMatch.away.code}` },
-    ],
-  },
-  ...liveMatches.map((m) => ({
-    id: m.id,
-    label: `${m.home} vs ${m.away}`,
-    league: m.league,
-    odds: m.odds,
-    options: [
-      { id: 'home', label: `Victoria ${m.home}` },
-      { id: 'draw', label: 'Empate' },
-      { id: 'away', label: `Victoria ${m.away}` },
-    ],
-  })),
-  ...upcomingMatches.slice(0, 2).map((m) => ({
-    id: m.id,
-    label: `${m.home} vs ${m.away}`,
-    league: m.league,
-    odds: m.odds,
-    options: [
-      { id: 'home', label: `Victoria ${m.home}` },
-      { id: 'draw', label: 'Empate' },
-      { id: 'away', label: `Victoria ${m.away}` },
-    ],
-  })),
-]
-
-export default function Simulation({ state, onRunSimulation }) {
-  const [matchId, setMatchId] = useState(pool[0].id)
+export default function Simulation({ user, notify, onXp }) {
+  const matches = useApi('/matches')
+  const sims = useApi('/simulations')
+  const [matchId, setMatchId] = useState(null)
   const [pick, setPick] = useState(null)
   const [stake, setStake] = useState(50)
   const [note, setNote] = useState('')
-  const [result, setResult] = useState(null)
+  const [modo, setModo] = useState('instantanea')
+  const [busy, setBusy] = useState(false)
+  const [last, setLast] = useState(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
 
-  const match = pool.find((m) => m.id === matchId) || pool[0]
+  const all = Array.isArray(matches.data) ? matches.data : matches.data?.items || []
+  const pool = all.filter((m) => m.cuota_local && m.estado !== 'finalizado')
+  const match = pool.find((m) => m.id === matchId) || pool[0] || null
 
-  const odd = pick === 'home' ? match.odds.home : pick === 'draw' ? match.odds.draw : pick === 'away' ? match.odds.away : null
+  const odd = match
+    ? pick === 'local'
+      ? Number(match.cuota_local)
+      : pick === 'empate'
+        ? Number(match.cuota_empate)
+        : pick === 'visitante'
+          ? Number(match.cuota_visit)
+          : null
+    : null
   const prob = odd ? probabilityFromOdd(odd) : 0
   const ev = odd ? expectedValue(prob, odd, stake) : 0
 
-  function run() {
-    if (!pick || !odd) return
-    // Resultado didáctico determinista: depende del EV y del tamaño del stake para hacer visible el proceso.
-    const roll = ((match.id.length * 7 + stake + pick.length * 13) % 100) / 100
-    const win = roll < prob / 100
-    const delta = win ? Math.round(stake * (odd - 1)) : -stake
-    const entry = {
-      match: match.label,
-      pick: match.options.find((o) => o.id === pick)?.label || pick,
-      odd,
-      prob,
-      stake,
-      note: note.trim(),
-      result: win ? 'win' : 'loss',
-      delta,
-      ev: ev,
+  async function run() {
+    if (!match || !pick) return
+    setBusy(true)
+    try {
+      const r = await api.post('/simulations', {
+        partido_id: match.id,
+        resultado_elegido: pick,
+        stake,
+        motivo: note.trim() || undefined,
+        modo,
+      })
+      setLast(r)
+      notify?.(r.resultado === 'pendiente' ? 'Simulación registrada · pendiente del resultado real' : `Simulación ${r.resultado} · ${r.delta_saldo > 0 ? '+' : ''}${r.delta_saldo} BG`)
+      onXp?.()
+      sims.reload()
+    } catch (e) {
+      notify?.(e.message)
+    } finally {
+      setBusy(false)
     }
-    onRunSimulation(entry)
-    setResult(entry)
   }
 
   function reset() {
-    setResult(null)
+    setLast(null)
     setPick(null)
     setNote('')
     setStake(50)
   }
+
+  const history = Array.isArray(sims.data) ? sims.data : sims.data?.items || []
 
   return (
     <>
       <PageHeader
         eyebrow="Práctica con saldo virtual"
         title="Simulador virtual"
-        description="Aplica lo aprendido en escenarios con saldo BG. No hay dinero real: el objetivo es entrenar tu criterio y registrar tus decisiones."
+        description="Aplica tu análisis con saldo BG. Puedes practicar con liquidación instantánea o vincular la práctica al resultado real de un partido."
+        action={
+          <Button variant="secondary" size="sm" style={{ marginTop: 12 }} onClick={() => setHistoryOpen(true)}>
+            <History size={14} /> Historial ({history.length})
+          </Button>
+        }
       />
 
       <div className="home-grid">
@@ -98,49 +87,68 @@ export default function Simulation({ state, onRunSimulation }) {
                 <h3 style={{ fontSize: 17 }}>Escenario deportivo</h3>
               </div>
               <Tag tone="mint">
-                <Wallet size={11} /> {formatNumber(state.balance)} BG disponibles
+                <Wallet size={11} /> {xpLabel(user.saldo_virtual)} BG disponibles
               </Tag>
             </div>
-            <div className="stack" style={{ gap: 9 }}>
-              {pool.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={`lesson-row ${matchId === m.id ? '' : ''}`}
-                  style={matchId === m.id ? { borderColor: 'var(--accent)', background: 'rgba(200,241,105,0.07)' } : undefined}
-                  onClick={() => {
-                    setMatchId(m.id)
-                    setPick(null)
-                    setResult(null)
-                  }}
-                >
-                  <span className="meta">
-                    <strong>{m.label}</strong>
-                    <small>
-                      {m.league} · Local {m.odds.home.toFixed(2)} · Empate {m.odds.draw.toFixed(2)} · Visitante{' '}
-                      {m.odds.away.toFixed(2)}
-                    </small>
-                  </span>
-                </button>
-              ))}
-            </div>
+            {pool.length ? (
+              <div className="stack" style={{ gap: 9 }}>
+                {pool.slice(0, 8).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className="lesson-row"
+                    style={match?.id === m.id ? { borderColor: 'var(--accent)', background: 'rgba(91,156,255,0.08)' } : undefined}
+                    onClick={() => {
+                      setMatchId(m.id)
+                      setPick(null)
+                      setLast(null)
+                    }}
+                  >
+                    <span className="meta">
+                      <strong>
+                        {m.equipo_local} vs {m.equipo_visit}
+                      </strong>
+                      <small>
+                        {m.liga} · Local {Number(m.cuota_local).toFixed(2)} · Empate {Number(m.cuota_empate || 0).toFixed(2)} · Visitante{' '}
+                        {Number(m.cuota_visit || 0).toFixed(2)}
+                      </small>
+                    </span>
+                    {m.estado === 'en_vivo' ? <Tag tone="mint">EN VIVO</Tag> : null}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                title="No hay partidos con cuotas"
+                text="Un editor debe sincronizar las ligas para cargar partidos con cuotas reales."
+                actionLabel="Actualizar"
+                onAction={() => matches.reload()}
+              />
+            )}
           </Card>
 
           <Card>
             <p className="eyebrow">2 · Elige tu resultado</p>
             <h3 style={{ fontSize: 17, marginBottom: 14 }}>¿Qué resultado analizas?</h3>
-            <div className="sim-pick">
-              {match.options.map((o) => {
-                const odd = o.id === 'home' ? match.odds.home : o.id === 'draw' ? match.odds.draw : match.odds.away
-                return (
-                  <button key={o.id} type="button" className={pick === o.id ? 'selected' : ''} onClick={() => setPick(o.id)}>
-                    {o.label}
-                    <div style={{ marginTop: 6, color: 'var(--accent)', fontWeight: 800 }}>{odd.toFixed(2)}</div>
-                    <div className="muted small">{probabilityFromOdd(odd)}% implícita</div>
-                  </button>
-                )
-              })}
-            </div>
+            {match ? (
+              <div className="sim-pick">
+                {[
+                  ['local', `Victoria ${match.equipo_local}`, match.cuota_local],
+                  ['empate', 'Empate', match.cuota_empate],
+                  ['visitante', `Victoria ${match.equipo_visit}`, match.cuota_visit],
+                ].map(([id, label, odd]) =>
+                  odd ? (
+                    <button key={id} type="button" className={pick === id ? 'selected' : ''} onClick={() => setPick(id)}>
+                      {label}
+                      <div style={{ marginTop: 6, color: 'var(--accent)', fontWeight: 800 }}>{Number(odd).toFixed(2)}</div>
+                      <div className="muted small">{probabilityFromOdd(Number(odd))}% implícita</div>
+                    </button>
+                  ) : null,
+                )}
+              </div>
+            ) : (
+              <p className="muted small">Selecciona primero un partido con cuotas publicadas.</p>
+            )}
           </Card>
 
           <Card>
@@ -152,49 +160,69 @@ export default function Simulation({ state, onRunSimulation }) {
                 className="sim-range"
                 type="range"
                 min={10}
-                max={Math.min(500, Math.max(10, state.balance))}
+                max={Math.min(500, Math.max(10, Math.floor(user.saldo_virtual)))}
                 step={10}
-                value={Math.min(stake, Math.max(10, state.balance))}
+                value={Math.min(stake, Math.max(10, Math.floor(user.saldo_virtual)))}
                 onChange={(e) => setStake(Number(e.target.value))}
               />
             </div>
             <div className="field" style={{ marginTop: 14 }}>
-              <label htmlFor="note">Motivo del análisis (opcional)</label>
-              <input
-                id="note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Ej: mejor forma reciente y localía"
-              />
+              <label htmlFor="note">Motivo del análisis</label>
+              <input id="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej: mejor forma reciente y localía" maxLength={160} />
+            </div>
+            <div className="field" style={{ marginTop: 14 }}>
+              <label>Modalidad</label>
+              <div className="sim-pick" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                <button type="button" className={modo === 'instantanea' ? 'selected' : ''} onClick={() => setModo('instantanea')}>
+                  Práctica instantánea
+                  <div className="muted small" style={{ marginTop: 4 }}>
+                    Se liquida ahora según el modelo de probabilidad.
+                  </div>
+                </button>
+                <button type="button" className={modo === 'seguimiento' ? 'selected' : ''} onClick={() => setModo('seguimiento')}>
+                  Seguimiento real
+                  <div className="muted small" style={{ marginTop: 4 }}>
+                    Se liquida con el resultado real del partido.
+                  </div>
+                </button>
+              </div>
             </div>
             <div className="row-between" style={{ marginTop: 16, flexWrap: 'wrap', gap: 10 }}>
               <div className="row" style={{ gap: 8 }}>
                 <Tag>Prob. implícita {prob}%</Tag>
-                <Tag tone={ev >= 0 ? 'mint' : 'neutral'}>EV {ev > 0 ? '+' : ''}{ev} BG</Tag>
+                <Tag tone={ev >= 0 ? 'mint' : 'neutral'}>
+                  EV {ev > 0 ? '+' : ''}
+                  {ev} BG
+                </Tag>
               </div>
-              <Button onClick={run} disabled={!pick}>
-                <Activity size={15} /> Ejecutar simulación
+              <Button onClick={run} disabled={!pick || busy || !match}>
+                {busy ? <Loader2 size={15} className="spin" /> : <Activity size={15} />} Ejecutar simulación
               </Button>
             </div>
           </Card>
 
-          {result ? (
-            <div className={`sim-result ${result.result}`}>
+          {last ? (
+            <div className={`sim-result ${last.resultado === 'ganada' ? 'win' : last.resultado === 'perdida' ? 'loss' : ''}`}>
               <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
                 <div>
-                  <p className="eyebrow">{result.result === 'win' ? 'Escenario favorable' : 'Escenario desfavorable'}</p>
+                  <p className="eyebrow">
+                    {last.resultado === 'pendiente'
+                      ? 'Pendiente del resultado real'
+                      : last.resultado === 'ganada'
+                        ? 'Escenario favorable'
+                        : 'Escenario desfavorable'}
+                  </p>
                   <h3 style={{ fontSize: 20 }}>
-                    {result.result === 'win' ? '+' : ''}
-                    {result.delta} BG
+                    {last.resultado === 'pendiente' ? 'En seguimiento' : `${last.delta_saldo > 0 ? '+' : ''}${last.delta_saldo} BG`}
                   </h3>
                   <p className="muted small" style={{ marginTop: 6 }}>
-                    {result.match} · {result.pick} · cuota {result.odd.toFixed(2)} · stake {result.stake} BG
+                    Cuota {Number(last.cuota).toFixed(2)} · stake {last.stake} BG · {last.modo === 'seguimiento' ? 'liquidación con resultado real' : 'liquidación instantánea'}
                   </p>
                 </div>
-                {result.result === 'win' ? <TrendingUp size={28} color="var(--mint)" /> : <TrendingDown size={28} color="var(--danger)" />}
+                {last.resultado === 'ganada' ? <TrendingUp size={28} color="var(--mint)" /> : last.resultado === 'perdida' ? <TrendingDown size={28} color="var(--danger)" /> : <Radio size={28} color="var(--accent)" />}
               </div>
               <p className="muted small" style={{ marginTop: 12 }}>
-                +20 XP por ejecutar la simulación. Registra siempre el motivo: aprender de aciertos y errores es el objetivo.
+                +20 XP por registrar la práctica. El objetivo es entrenar tu criterio y revisar tus decisiones.
               </p>
               <Button variant="secondary" size="sm" style={{ marginTop: 12 }} onClick={reset}>
                 Nueva simulación
@@ -205,21 +233,20 @@ export default function Simulation({ state, onRunSimulation }) {
 
         <div className="stack" style={{ gap: 20 }}>
           <Card>
-            <p className="eyebrow">Historial</p>
+            <p className="eyebrow">Historial reciente</p>
             <h3 style={{ fontSize: 17, marginBottom: 12 }}>Tus últimas prácticas</h3>
-            {state.simulationHistory.length ? (
-              state.simulationHistory.slice(0, 8).map((s) => (
+            {history.length ? (
+              history.slice(0, 6).map((s) => (
                 <div key={s.id} className="upcoming-item">
-                  <span className="when">{formatDate(s.date)}</span>
+                  <span className="when">{formatDate(s.fecha)}</span>
                   <span className="teams" style={{ fontSize: 12 }}>
-                    {s.match}
+                    {s.equipo_local ? `${s.equipo_local} vs ${s.equipo_visit}` : 'Simulación'}
                     <div className="muted small">
-                      {s.pick} · {s.stake} BG
+                      {s.resultado_elegido} · {s.stake} BG {s.resultado === 'pendiente' ? '· pendiente' : ''}
                     </div>
                   </span>
-                  <span className="odd" style={{ color: s.delta >= 0 ? 'var(--mint)' : 'var(--danger)' }}>
-                    {s.delta > 0 ? '+' : ''}
-                    {s.delta} BG
+                  <span className="odd" style={{ color: (s.delta_saldo || 0) >= 0 ? 'var(--mint)' : 'var(--danger)' }}>
+                    {s.resultado === 'pendiente' ? '—' : `${s.delta_saldo > 0 ? '+' : ''}${s.delta_saldo} BG`}
                   </span>
                 </div>
               ))
@@ -232,10 +259,10 @@ export default function Simulation({ state, onRunSimulation }) {
             <div className="row" style={{ alignItems: 'flex-start', gap: 10 }}>
               <Info size={17} color="var(--accent)" style={{ marginTop: 2 }} />
               <div>
-                <p className="eyebrow">Recordatorio didáctico</p>
+                <p className="eyebrow">Recordatorio educativo</p>
                 <p className="muted small">
-                  La varianza existe incluso con buenas decisiones. El saldo BG no se convierte en dinero real y las cuotas
-                  son datos de demostración. Tu métrica de éxito es la calidad del proceso, no el saldo final.
+                  El saldo BG es únicamente virtual: no se deposita ni se retira. Tu métrica de éxito es la calidad del proceso
+                  de decisión, no el saldo final.
                 </p>
               </div>
             </div>
@@ -245,15 +272,50 @@ export default function Simulation({ state, onRunSimulation }) {
             <p className="eyebrow">Gestión de banca</p>
             <div className="row-between" style={{ margin: '10px 0 8px' }}>
               <span className="muted small">Exposición actual</span>
-              <strong>{Math.round((stake / Math.max(state.balance, 1)) * 100)}%</strong>
+              <strong>{Math.round((stake / Math.max(user.saldo_virtual, 1)) * 100)}%</strong>
             </div>
-            <ProgressBar value={(stake / Math.max(state.balance, 1)) * 100} thin />
+            <ProgressBar value={(stake / Math.max(user.saldo_virtual, 1)) * 100} thin />
             <p className="muted small" style={{ marginTop: 10 }}>
-              Recomendación educativa: mantén cada práctica por debajo del 5% de tu saldo virtual.
+              Recomendación: mantén cada práctica por debajo del 5% de tu saldo virtual.
             </p>
           </Card>
         </div>
       </div>
+
+      <Ventana open={historyOpen} onClose={() => setHistoryOpen(false)} eyebrow="Registro" title="Historial de simulaciones" subtitle="Todas tus prácticas con saldo virtual" size="lg">
+        {history.length ? (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Partido</th>
+                <th>Elección</th>
+                <th>Stake</th>
+                <th>Resultado</th>
+                <th>Delta</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.map((s) => (
+                <tr key={s.id}>
+                  <td>{formatDate(s.fecha)}</td>
+                  <td>{s.equipo_local ? `${s.equipo_local} vs ${s.equipo_visit}` : '—'}</td>
+                  <td>{s.resultado_elegido}</td>
+                  <td>{s.stake} BG</td>
+                  <td>
+                    <Tag tone={s.resultado === 'ganada' ? 'mint' : s.resultado === 'perdida' ? 'neutral' : 'lime'}>{s.resultado}</Tag>
+                  </td>
+                  <td style={{ color: (s.delta_saldo || 0) >= 0 ? 'var(--mint)' : 'var(--danger)' }}>
+                    {s.resultado === 'pendiente' ? '—' : `${s.delta_saldo > 0 ? '+' : ''}${s.delta_saldo} BG`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <EmptyState title="Sin registros" text="Tus simulaciones aparecerán aquí." />
+        )}
+      </Ventana>
     </>
   )
 }

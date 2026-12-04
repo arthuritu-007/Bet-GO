@@ -153,8 +153,8 @@
 
 .card-selected {
   border-color: var(--accent);
-  background: linear-gradient(180deg, rgba(200, 241, 105, 0.08), rgba(200, 241, 105, 0.02));
-  box-shadow: 0 0 0 1px rgba(200, 241, 105, 0.25), var(--shadow);
+  background: linear-gradient(180deg, rgba(91, 156, 255, 0.08), rgba(91, 156, 255, 0.02));
+  box-shadow: 0 0 0 1px rgba(91, 156, 255, 0.25), var(--shadow);
 }
 
 /* ============ Chips / etiquetas ============ */
@@ -173,15 +173,15 @@
 }
 
 .chip-accent {
-  border-color: rgba(200, 241, 105, 0.35);
+  border-color: rgba(91, 156, 255, 0.35);
   color: var(--accent);
-  background: rgba(200, 241, 105, 0.08);
+  background: rgba(91, 156, 255, 0.08);
 }
 
 .chip-mint {
-  border-color: rgba(115, 226, 180, 0.35);
+  border-color: rgba(56, 189, 248, 0.35);
   color: var(--mint);
-  background: rgba(115, 226, 180, 0.08);
+  background: rgba(56, 189, 248, 0.08);
 }
 
 .tag {
@@ -201,14 +201,14 @@
 
 .tag-mint {
   color: var(--mint);
-  border-color: rgba(115, 226, 180, 0.3);
-  background: rgba(115, 226, 180, 0.08);
+  border-color: rgba(56, 189, 248, 0.3);
+  background: rgba(56, 189, 248, 0.08);
 }
 
 .tag-lime {
   color: var(--accent);
-  border-color: rgba(200, 241, 105, 0.3);
-  background: rgba(200, 241, 105, 0.08);
+  border-color: rgba(91, 156, 255, 0.3);
+  background: rgba(91, 156, 255, 0.08);
 }
 
 /* ============ Progreso ============ */
@@ -228,7 +228,7 @@
 }
 
 .progress.mint > span {
-  background: linear-gradient(90deg, var(--mint), #49c9a0);
+  background: linear-gradient(90deg, var(--mint), #2aa9e0);
 }
 
 .progress.thin {
@@ -305,7 +305,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(4, 8, 6, 0.72);
+  background: rgba(4, 8, 16, 0.72);
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
@@ -445,7 +445,7 @@
 .tab.active {
   color: var(--mint);
   border-color: var(--mint);
-  background: rgba(115, 226, 180, 0.08);
+  background: rgba(56, 189, 248, 0.08);
 }
 
 /* ============ Toast XP ============ */
@@ -455,7 +455,7 @@
   bottom: 22px;
   z-index: 120;
   background: var(--panel-2);
-  border: 1px solid rgba(200, 241, 105, 0.4);
+  border: 1px solid rgba(91, 156, 255, 0.4);
   color: var(--accent);
   border-radius: 12px;
   padding: 12px 18px;
@@ -490,4 +490,14 @@
   .grid-4 {
     grid-template-columns: 1fr;
   }
+}
+
+/* ============ Spinner ============ */
+.spin {
+  animation: spin-rot 0.9s linear infinite;
+  vertical-align: -2px;
+}
+@keyframes spin-rot {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }

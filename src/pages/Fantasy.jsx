@@ -1,18 +1,23 @@
 import { useMemo, useState } from 'react'
-import { Shield, Plus, Check, Users } from 'lucide-react'
-import { fantasyPlayers, fantasyPositions } from '../data/sports.js'
+import { Shield, Plus, Check, Users, Loader2, Info } from 'lucide-react'
+import { useApi } from '../hooks/useAuth.jsx'
+import { api } from '../api/client.js'
 import { PageHeader, Card, Button, Tag, EmptyState, ProgressBar } from '../components/ui.jsx'
-import { formatNumber } from '../utils/format.js'
 
 const BUDGET = 60
+const POSITIONS = ['POR', 'DEF', 'MED', 'DEL']
 
-export default function Fantasy({ state, onSaveLineup }) {
+export default function Fantasy({ notify, onXp }) {
+  const players = useApi('/fantasy/players')
+  const lineups = useApi('/fantasy/lineups')
   const [selected, setSelected] = useState([])
+  const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
 
-  const lineup = useMemo(() => selected.map((id) => fantasyPlayers.find((p) => p.id === id)).filter(Boolean), [selected])
-  const spend = lineup.reduce((a, p) => a + p.price, 0)
-  const avgForm = lineup.length ? lineup.reduce((a, p) => a + p.form, 0) / lineup.length : 0
+  const all = Array.isArray(players.data) ? players.data : players.data?.items || []
+  const lineup = useMemo(() => selected.map((id) => all.find((p) => p.id === id)).filter(Boolean), [selected, all])
+  const spend = lineup.reduce((a, p) => a + Number(p.precio || 0), 0)
+  const avgForm = lineup.length ? lineup.reduce((a, p) => a + Number(p.forma || 0), 0) / lineup.length : 0
 
   function toggle(id) {
     setSaved(false)
@@ -23,56 +28,77 @@ export default function Fantasy({ state, onSaveLineup }) {
     })
   }
 
-  function publish() {
+  async function publish() {
     if (!lineup.length) return
-    onSaveLineup(lineup.map((p) => p.id))
-    setSaved(true)
+    setBusy(true)
+    try {
+      await api.post('/fantasy/lineups', { jugador_ids: selected })
+      setSaved(true)
+      notify?.('Plantilla publicada · +12 XP')
+      onXp?.()
+      lineups.reload()
+    } catch (e) {
+      notify?.(e.message)
+    } finally {
+      setBusy(false)
+    }
   }
+
+  const myLineups = Array.isArray(lineups.data) ? lineups.data : lineups.data?.items || []
 
   return (
     <>
       <PageHeader
         eyebrow="Fantasy educativo"
         title="Arma tu once de análisis"
-        description="Selecciona jugadores con presupuesto virtual, interpreta su forma y publica tu plantilla. Es una herramienta de práctica: no hay premios en dinero."
+        description="Selecciona jugadores con presupuesto, interpreta su forma y publica tu plantilla. Es un ejercicio de análisis bajo restricciones: no hay premios en dinero."
       />
 
       <div className="home-grid">
         <div className="stack" style={{ gap: 18 }}>
-          {fantasyPositions.map((pos) => (
-            <Card key={pos}>
-              <div className="row-between" style={{ marginBottom: 12 }}>
-                <div>
-                  <p className="eyebrow">{pos}</p>
-                  <h3 style={{ fontSize: 16 }}>
-                    {pos === 'POR' ? 'Porteros' : pos === 'DEF' ? 'Defensas' : pos === 'MED' ? 'Centrocampistas' : 'Delanteros'}
-                  </h3>
-                </div>
-                <Tag>{lineup.filter((p) => p.pos === pos).length} / 3</Tag>
-              </div>
-              {fantasyPlayers
-                .filter((p) => p.pos === pos)
-                .map((p) => {
-                  const isSel = selected.includes(p.id)
-                  return (
-                    <div key={p.id} className={`player-row ${isSel ? 'selected' : ''}`}>
-                      <span className="pos-badge">{p.pos}</span>
-                      <div style={{ flex: 1 }}>
-                        <strong style={{ fontSize: 13 }}>{p.name}</strong>
-                        <div className="muted small">
-                          {p.team} · Forma {p.form.toFixed(1)}
-                        </div>
-                      </div>
-                      <span className="chip">{p.price.toFixed(1)} M</span>
-                      <Button size="sm" variant={isSel ? 'secondary' : 'primary'} onClick={() => toggle(p.id)}>
-                        {isSel ? <Check size={14} /> : <Plus size={14} />}
-                        {isSel ? '' : ''}
-                      </Button>
-                    </div>
-                  )
-                })}
+          {players.loading ? (
+            <Card>
+              <span className="muted small">
+                <Loader2 size={14} className="spin" /> Cargando jugadores…
+              </span>
             </Card>
-          ))}
+          ) : all.length ? (
+            POSITIONS.map((pos) => (
+              <Card key={pos}>
+                <div className="row-between" style={{ marginBottom: 12 }}>
+                  <div>
+                    <p className="eyebrow">{pos}</p>
+                    <h3 style={{ fontSize: 16 }}>
+                      {pos === 'POR' ? 'Porteros' : pos === 'DEF' ? 'Defensas' : pos === 'MED' ? 'Centrocampistas' : 'Delanteros'}
+                    </h3>
+                  </div>
+                  <Tag>{lineup.filter((p) => p.posicion === pos).length} seleccionados</Tag>
+                </div>
+                {all
+                  .filter((p) => p.posicion === pos)
+                  .map((p) => {
+                    const isSel = selected.includes(p.id)
+                    return (
+                      <div key={p.id} className={`player-row ${isSel ? 'selected' : ''}`}>
+                        <span className="pos-badge">{p.posicion}</span>
+                        <div style={{ flex: 1 }}>
+                          <strong style={{ fontSize: 13 }}>{p.nombre}</strong>
+                          <div className="muted small">
+                            {p.equipo} · Forma {Number(p.forma).toFixed(1)}
+                          </div>
+                        </div>
+                        <span className="chip">{Number(p.precio).toFixed(1)} M</span>
+                        <Button size="sm" variant={isSel ? 'secondary' : 'primary'} onClick={() => toggle(p.id)} aria-label={isSel ? 'Quitar' : 'Añadir'}>
+                          {isSel ? <Check size={14} /> : <Plus size={14} />}
+                        </Button>
+                      </div>
+                    )
+                  })}
+              </Card>
+            ))
+          ) : (
+            <EmptyState title="Sin jugadores disponibles" text="El plantel fantasy se gestiona desde el panel de administración." />
+          )}
         </div>
 
         <div className="stack" style={{ gap: 18 }}>
@@ -99,40 +125,45 @@ export default function Fantasy({ state, onSaveLineup }) {
               {lineup.length ? (
                 lineup.map((p) => (
                   <div key={p.id} className="upcoming-item">
-                    <span className="when">{p.pos}</span>
+                    <span className="when">{p.posicion}</span>
                     <span className="teams" style={{ fontSize: 12.5 }}>
-                      {p.name}
+                      {p.nombre}
                     </span>
-                    <span className="odd">{p.price.toFixed(1)}</span>
+                    <span className="odd">{Number(p.precio).toFixed(1)}</span>
                   </div>
                 ))
               ) : (
-                <EmptyState title="Once vacío" text="Añade jugadores desde la lista para construir tu plantilla." />
+                <EmptyState title="Once vacío" text="Añade jugadores para construir tu plantilla." />
               )}
             </div>
-            <Button block onClick={publish} disabled={!lineup.length || spend > BUDGET}>
-              <Shield size={15} /> Publicar plantilla (+12 XP)
+            <Button block onClick={publish} disabled={!lineup.length || spend > BUDGET || busy}>
+              {busy ? <Loader2 size={15} className="spin" /> : <Shield size={15} />} Publicar plantilla (+12 XP)
             </Button>
             {saved ? (
               <p className="muted small" style={{ marginTop: 10, color: 'var(--mint)' }}>
-                Plantilla publicada. Has ganado XP por analizar y decidir.
+                Plantilla publicada y guardada en tu cuenta.
               </p>
             ) : null}
           </Card>
 
           <Card>
-            <p className="eyebrow">Criterio fantasy</p>
-            <p className="muted small">
-              No elijas solo por nombre: revisa la forma (últimos partidos), el rol en el equipo y el calendario. El presupuesto
-              limita la exposición, igual que una banca virtual. Equilibrar el once es un ejercicio de análisis bajo restricciones.
-            </p>
+            <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+              <Info size={17} color="var(--accent)" style={{ marginTop: 2 }} />
+              <div>
+                <p className="eyebrow">Criterio fantasy</p>
+                <p className="muted small">
+                  No elijas solo por nombre: revisa la forma, el rol y el calendario. El presupuesto limita la exposición,
+                  igual que una banca virtual. Equilibrar el once es un ejercicio de análisis bajo restricciones.
+                </p>
+              </div>
+            </div>
           </Card>
 
-          {state.fantasyLineups.length ? (
+          {myLineups.length ? (
             <Card>
               <p className="eyebrow">Plantillas publicadas</p>
               <p className="muted small" style={{ marginTop: 8 }}>
-                {formatNumber(state.fantasyLineups.length)} plantillas guardadas en este navegador.
+                {myLineups.length} plantillas guardadas en tu cuenta.
               </p>
             </Card>
           ) : null}

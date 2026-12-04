@@ -12,15 +12,20 @@ import {
   Search,
   Flame,
   Star,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sun,
+  Moon,
+  ShieldCheck,
 } from 'lucide-react'
 import { levelFromXp } from '../data/levels.js'
-import { formatNumber } from '../utils/format.js'
+import { xpLabel } from '../api/client.js'
 
 export const navItems = [
   { id: 'home', label: 'Inicio', icon: Home },
   { id: 'scores', label: 'Scores', icon: Newspaper },
   { id: 'fantasy', label: 'Fantasy', icon: Shield },
-  { id: 'learn', label: 'Aprendizaje', icon: GraduationCap },
+  { id: 'learn', label: 'Aprendizaje', icon: GraduationCap, tour: 'learn' },
   { id: 'simulation', label: 'Simulación', icon: Activity },
   { id: 'ranking', label: 'Ranking', icon: Trophy },
   { id: 'missions', label: 'Misiones', icon: Target },
@@ -31,51 +36,85 @@ export const navItems = [
 
 const bottomIds = ['home', 'scores', 'learn', 'simulation', 'profile']
 
-export function Sidebar({ active, onNavigate, xp, name }) {
-  const lvl = levelFromXp(xp)
+export function Sidebar({ active, onNavigate, user, collapsed, onToggleCollapse }) {
+  const lvl = levelFromXp(user.xp)
+  const isAdmin = user.rol === 'admin'
+  const isEditor = user.rol === 'editor' || isAdmin
   return (
-    <aside className="sidebar">
-      <div className="brand" onClick={() => onNavigate('home')} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onNavigate('home')}>
+    <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
+      <div className="brand" data-tour="brand" onClick={() => onNavigate('home')} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onNavigate('home')}>
         <div className="brand-mark">BG</div>
-        <strong>BetGo</strong>
+        {!collapsed ? <strong>BetGo</strong> : null}
       </div>
-      <nav className="nav" aria-label="Navegación principal">
+
+      <button type="button" className="sidebar-toggle" onClick={onToggleCollapse} aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}>
+        {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+        {!collapsed ? <span>Contraer menú</span> : null}
+      </button>
+
+      <nav className="nav" aria-label="Navegación principal" data-tour="nav">
         {navItems.map((item) => (
           <button
             key={item.id}
             type="button"
+            data-page={item.id}
+            data-tour={item.tour}
+            title={collapsed ? item.label : undefined}
             className={`nav-item ${active === item.id ? 'active' : ''}`}
             onClick={() => onNavigate(item.id)}
           >
             <item.icon size={17} />
-            {item.label}
+            {!collapsed ? item.label : null}
           </button>
         ))}
+        {isEditor ? (
+          <button
+            key="admin"
+            type="button"
+            data-page="admin"
+            data-tour="admin"
+            title={collapsed ? 'Administración' : undefined}
+            className={`nav-item ${active === 'admin' ? 'active' : ''}`}
+            onClick={() => onNavigate('admin')}
+          >
+            <ShieldCheck size={17} />
+            {!collapsed ? 'Administración' : null}
+          </button>
+        ) : null}
       </nav>
+
       <div className="sidebar-foot">
-        <div className="sidebar-level">
-          <div className="level-line">
-            <strong>Nivel {lvl.level}</strong>
-            <span className="xp">{formatNumber(xp)} XP</span>
+        {!collapsed ? (
+          <div className="sidebar-level">
+            <div className="level-line">
+              <strong>Nivel {lvl.level}</strong>
+              <span className="xp">{xpLabel(user.xp)} XP</span>
+            </div>
+            <div className="progress thin">
+              <span style={{ width: `${lvl.progress}%` }} />
+            </div>
+            <p className="muted small" style={{ marginTop: 8, fontSize: 11 }}>
+              {lvl.isMax ? 'Nivel máximo alcanzado' : `${xpLabel(lvl.xpToNext)} XP para el nivel ${lvl.level + 1}`}
+            </p>
           </div>
-          <div className="progress thin">
-            <span style={{ width: `${lvl.progress}%` }} />
+        ) : (
+          <div className="sidebar-level collapsed-level" title={`Nivel ${lvl.level} · ${xpLabel(user.xp)} XP`}>
+            <strong>{lvl.level}</strong>
           </div>
-          <p className="muted small" style={{ marginTop: 8, fontSize: 11 }}>
-            {lvl.isMax ? 'Nivel máximo alcanzado' : `${formatNumber(lvl.xpToNext)} XP para el nivel ${lvl.level + 1}`}
+        )}
+        {!collapsed ? (
+          <p className="sidebar-note">
+            {user.nombre ? `Sesión de ${user.nombre.split(' ')[0]} · ` : ''}Educación 18+
+            <br />
+            Sin dinero real · Saldo virtual BG
           </p>
-        </div>
-        <p className="sidebar-note">
-          {name ? `Sesión de ${name} · ` : ''}Educación 18+
-          <br />
-          Sin dinero real · Saldo virtual BG
-        </p>
+        ) : null}
       </div>
     </aside>
   )
 }
 
-export function Topbar({ search, onSearch }) {
+export function Topbar({ search, onSearch, user, onToggleTheme }) {
   return (
     <header className="topbar">
       <div className="search">
@@ -88,22 +127,21 @@ export function Topbar({ search, onSearch }) {
           aria-label="Buscar"
         />
       </div>
+      <div className="topbar-chips" data-tour="stats">
+        <span className="chip chip-accent">
+          <Flame size={13} />
+          Racha {user.racha_dias} {user.racha_dias === 1 ? 'día' : 'días'}
+        </span>
+        <span className="chip">
+          <Star size={13} color="var(--accent)" />
+          {xpLabel(user.xp)} XP
+        </span>
+        <button type="button" className="chip theme-toggle" onClick={onToggleTheme} aria-label="Cambiar tema">
+          {user.tema === 'light' ? <Moon size={13} /> : <Sun size={13} />}
+          {user.tema === 'light' ? 'Oscuro' : 'Claro'}
+        </button>
+      </div>
     </header>
-  )
-}
-
-export function TopChips({ streak, xp }) {
-  return (
-    <div className="topbar-chips">
-      <span className="chip chip-accent">
-        <Flame size={13} />
-        Racha {streak} {streak === 1 ? 'día' : 'días'}
-      </span>
-      <span className="chip">
-        <Star size={13} color="var(--accent)" />
-        {formatNumber(xp)} XP
-      </span>
-    </div>
   )
 }
 
@@ -127,24 +165,18 @@ export function BottomNav({ active, onNavigate }) {
   )
 }
 
-export function AppShell({ active, onNavigate, xp, streak, name, search, onSearch, children }) {
+export function AppShell({ active, onNavigate, user, search, onSearch, collapsed, onToggleCollapse, onToggleTheme, children }) {
   return (
-    <div className="app-shell">
-      <Sidebar active={active} onNavigate={onNavigate} xp={xp} name={name} />
+    <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
+      <Sidebar
+        active={active}
+        onNavigate={onNavigate}
+        user={user}
+        collapsed={collapsed}
+        onToggleCollapse={onToggleCollapse}
+      />
       <div className="main">
-        <div className="topbar">
-          <div className="search">
-            <Search size={16} />
-            <input
-              type="search"
-              placeholder="Buscar equipos, ligas, conceptos..."
-              value={search}
-              onChange={(e) => onSearch(e.target.value)}
-              aria-label="Buscar"
-            />
-          </div>
-          <TopChips streak={streak} xp={xp} />
-        </div>
+        <Topbar search={search} onSearch={onSearch} user={user} onToggleTheme={onToggleTheme} />
         <main className="content">{children}</main>
       </div>
       <BottomNav active={active} onNavigate={onNavigate} />

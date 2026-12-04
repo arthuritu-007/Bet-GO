@@ -1,48 +1,114 @@
-import { useEffect } from 'react'
-import { Flame, Star } from 'lucide-react'
-import { leagues, featuredMatch, liveMatches, upcomingMatches, news } from '../data/sports.js'
+import { Flame, Star, RefreshCw, Loader2, ArrowRight, GraduationCap } from 'lucide-react'
+import { useApi } from '../hooks/useAuth.jsx'
+import { api, xpLabel } from '../api/client.js'
 import { levelFromXp } from '../data/levels.js'
-import { FeaturedMatch, LiveMatchCard, UpcomingList } from '../components/MatchCards.jsx'
-import { SectionHeader, Button, ProgressBar, Card } from '../components/ui.jsx'
-import { formatNumber } from '../utils/format.js'
+import { SectionHeader, Button, ProgressBar, Card, Tag, EmptyState } from '../components/ui.jsx'
+import { LiveMatchCard, UpcomingList, FeaturedMatch } from '../components/MatchCards.jsx'
 
-export default function Home({ state, onNavigate, onRegisterLiveView, search }) {
-  const lvl = levelFromXp(state.xp)
-  const name = state.session.name || 'Estudiante'
+function MatchHighlight({ match, onOpen }) {
+  const odds = match.cuota_local
+    ? {
+        home: match.cuota_local,
+        draw: match.cuota_empate || 3.2,
+        away: match.cuota_visit || 3.4,
+      }
+    : null
+  return (
+    <div className="featured-match">
+      <div className="featured-top">
+        <span className="when">
+          {match.liga} · {match.fecha ? new Date(match.fecha).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Por confirmar'}
+        </span>
+        <span className={match.estado === 'en_vivo' ? 'btn-live' : 'tag'}>{match.estado === 'en_vivo' ? 'EN VIVO' : match.estado === 'finalizado' ? 'FINALIZADO' : 'PRÓXIMO'}</span>
+      </div>
+      <div className="match-teams">
+        <div className="team-block">
+          {match.logo_local ? <img className="team-avatar" src={match.logo_local} alt={match.equipo_local} style={{ background: 'var(--panel-2)' }} /> : <div className="team-avatar" style={{ background: 'var(--panel-3)' }}>{match.equipo_local?.[0]}</div>}
+          <strong>{match.equipo_local}</strong>
+          {match.marcador_local != null ? <small>{match.marcador_local}</small> : <small>Local</small>}
+        </div>
+        <div className="match-vs">
+          <div className="vs">VS</div>
+          <div className="league">{match.estado === 'finalizado' ? `${match.marcador_local} - ${match.marcador_visit}` : match.liga}</div>
+        </div>
+        <div className="team-block">
+          {match.logo_visit ? <img className="team-avatar" src={match.logo_visit} alt={match.equipo_visit} style={{ background: 'var(--panel-2)' }} /> : <div className="team-avatar" style={{ background: 'var(--panel-3)' }}>{match.equipo_visit?.[0]}</div>}
+          <strong>{match.equipo_visit}</strong>
+          {match.marcador_visit != null ? <small>{match.marcador_visit}</small> : <small>Visitante</small>}
+        </div>
+      </div>
+      {odds ? (
+        <div className="odds-row">
+          <div className="odd-cell">
+            <span className="label">Local</span>
+            <span className="value">{Number(match.cuota_local).toFixed(2)}</span>
+          </div>
+          <div className="odd-cell">
+            <span className="label">Empate</span>
+            <span className="value">{Number(match.cuota_empate).toFixed(2)}</span>
+          </div>
+          <div className="odd-cell">
+            <span className="label">Visitante</span>
+            <span className="value">{Number(match.cuota_visit).toFixed(2)}</span>
+          </div>
+        </div>
+      ) : (
+        <p className="muted small" style={{ textAlign: 'center', marginTop: 12 }}>
+          Cuotas no publicadas para este partido.
+        </p>
+      )}
+      <div className="row-between" style={{ marginTop: 16 }}>
+        <span className="muted small">{match.id_externo ? 'Datos reales de ESPN' : 'Partido registrado'}</span>
+        <Button variant="secondary" size="sm" onClick={onOpen}>
+          Analizar partido <ArrowRight size={14} />
+        </Button>
+      </div>
+    </div>
+  )
+}
 
-  useEffect(() => {
-    onRegisterLiveView()
-    // Se registra una única consulta por montaje como "revisión de partido en vivo".
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+export default function Home({ user, onNavigate, notify, search }) {
+  const progress = useApi('/progress')
+  const matches = useApi('/matches')
+  const lvl = levelFromXp(user.xp)
+
+  const all = matches.data?.items || matches.data || []
+  const list = Array.isArray(all) ? all : []
+  const live = list.filter((m) => m.estado === 'en_vivo')
+  const upcoming = list.filter((m) => m.estado === 'programado')
+  const featured = live[0] || upcoming[0] || list[0]
+
+  async function syncMatches() {
+    try {
+      const r = await api.post('/matches/sync', {})
+      notify?.(`Sincronizado: ${r.sincronizados} partidos · ${r.liquidadas} simulaciones liquidadas`)
+      matches.reload()
+    } catch (e) {
+      notify?.(e.message)
+    }
+  }
 
   return (
     <>
       <div className="row-between" style={{ marginBottom: 22, flexWrap: 'wrap', gap: 14 }}>
         <div>
           <p className="eyebrow">Panel principal</p>
-          <h1 style={{ fontSize: 'clamp(26px, 3.2vw, 34px)' }}>Hola, {name.split(' ')[0]}.</h1>
+          <h1 style={{ fontSize: 'clamp(26px, 3.2vw, 34px)' }}>Hola, {user.nombre.split(' ')[0]}.</h1>
           <p className="muted" style={{ marginTop: 6 }}>
             Continúa tu recorrido: aprende, responde, simula y progresa.
           </p>
         </div>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           <span className="chip chip-accent">
-            <Flame size={13} /> Racha {state.streak} {state.streak === 1 ? 'día' : 'días'}
+            <Flame size={13} /> Racha {user.racha_dias} {user.racha_dias === 1 ? 'día' : 'días'}
           </span>
           <span className="chip">
-            <Star size={13} color="var(--accent)" /> {formatNumber(state.xp)} XP
+            <Star size={13} color="var(--accent)" /> {xpLabel(user.xp)} XP
           </span>
-          <Button onClick={() => onNavigate('learn')}>Continuar aprendiendo</Button>
+          <Button onClick={() => onNavigate('learn')}>
+            <GraduationCap size={15} /> Continuar aprendiendo
+          </Button>
         </div>
-      </div>
-
-      <div className="tabs" style={{ marginBottom: 26 }}>
-        {leagues.map((l, i) => (
-          <button key={l.id} type="button" className={`tab ${i === 0 ? 'active' : ''}`}>
-            {l.name}
-          </button>
-        ))}
       </div>
 
       <div className="home-grid">
@@ -51,38 +117,45 @@ export default function Home({ state, onNavigate, onRegisterLiveView, search }) 
             <SectionHeader
               eyebrow="Partido destacado"
               title="Scores"
-              actionLabel="Ver todo"
+              actionLabel="Ver todos"
               onAction={() => onNavigate('scores')}
             />
-            <FeaturedMatch match={featuredMatch} onExplore={() => onNavigate('simulation')} />
+            {featured ? (
+              <MatchHighlight match={featured} onOpen={() => onNavigate('simulation')} />
+            ) : (
+              <Card>
+                {matches.loading ? (
+                  <span className="muted small">
+                    <Loader2 size={14} className="spin" /> Cargando partidos…
+                  </span>
+                ) : (
+                  <>
+                    <EmptyState
+                      title="Sin partidos disponibles"
+                      text="Sincroniza las ligas para cargar el calendario real."
+                      actionLabel="Sincronizar ahora"
+                      onAction={syncMatches}
+                    />
+                  </>
+                )}
+              </Card>
+            )}
           </section>
 
-          {news.map((n) => (
-            <article key={n.id} className="news-card">
-              <div className="news-head">
-                <div className="news-avatar">FC</div>
-                <div>
-                  <strong>{n.source}</strong>
-                  <small>
-                    {n.author} · {n.age}
-                  </small>
-                </div>
+          <Card>
+            <div className="row-between" style={{ flexWrap: 'wrap', gap: 12 }}>
+              <div>
+                <p className="eyebrow">Siguiente paso</p>
+                <h3 style={{ fontSize: 17 }}>Ruta recomendada</h3>
+                <p className="muted small" style={{ marginTop: 6, maxWidth: 460 }}>
+                  {progress.data?.completedLessons?.length
+                    ? `Llevas ${progress.data.completedLessons.length} lecciones completadas. Retoma tu ruta y gana XP con cada cuestionario.`
+                    : 'Empieza por Fundamentos: entiende las cuotas y la probabilidad básica antes de simular.'}
+                </p>
               </div>
-              <div className="news-body">
-                <p className="eyebrow">{n.badge}</p>
-                <h3>{n.title}</h3>
-                <p>{n.text}</p>
-                <Button variant="primary" size="sm" onClick={() => onNavigate('learn')}>
-                  {n.cta}
-                </Button>
-                <div className="news-watermark">
-                  {n.watermark.split(' ').map((w) => (
-                    <div key={w}>{w}</div>
-                  ))}
-                </div>
-              </div>
-            </article>
-          ))}
+              <Button onClick={() => onNavigate('learn')}>Abrir Aprendizaje</Button>
+            </div>
+          </Card>
         </div>
 
         <div className="stack" style={{ gap: 26 }}>
@@ -90,17 +163,55 @@ export default function Home({ state, onNavigate, onRegisterLiveView, search }) 
             <SectionHeader
               eyebrow="Actualización"
               title="Partidos en vivo"
-              actionLabel="Ver todo"
-              onAction={() => onNavigate('scores')}
+              actionLabel={
+                user.rol !== 'usuario' ? (
+                  <span onClick={syncMatches}>
+                    <RefreshCw size={12} style={{ verticalAlign: -2 }} /> Sincronizar
+                  </span>
+                ) : null
+              }
+              onAction={user.rol !== 'usuario' ? syncMatches : () => onNavigate('scores')}
             />
-            {liveMatches.map((m) => (
-              <LiveMatchCard key={m.id} match={m} onOpen={() => onNavigate('simulation')} />
-            ))}
+            {live.length ? (
+              live.slice(0, 3).map((m) => (
+                <LiveMatchCard
+                  key={m.id}
+                  match={{
+                    period: m.estado === 'en_vivo' ? 'EN VIVO' : m.fecha ? new Date(m.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '—',
+                    home: m.equipo_local,
+                    away: m.equipo_visit,
+                    score: `${m.marcador_local ?? 0} - ${m.marcador_visit ?? 0}`,
+                    possessionHome: m.posesion_local ?? 50,
+                    possessionAway: m.posesion_visit ?? 50,
+                  }}
+                  onOpen={() => onNavigate('simulation')}
+                />
+              ))
+            ) : (
+              <Card>
+                <EmptyState title="Sin partidos en vivo ahora mismo" text="Consulta la agenda de próximos partidos o sincroniza las ligas." />
+              </Card>
+            )}
           </section>
 
           <section>
             <SectionHeader eyebrow="Agenda" title="Próximos partidos" />
-            <UpcomingList matches={upcomingMatches.slice(0, 4)} />
+            {upcoming.length ? (
+              <UpcomingList
+                matches={upcoming.slice(0, 5).map((m) => ({
+                  id: m.id,
+                  when: m.fecha ? new Date(m.fecha).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—',
+                  home: m.equipo_local,
+                  away: m.equipo_visit,
+                  league: m.liga,
+                  odds: { home: m.cuota_local || 0 },
+                }))}
+              />
+            ) : (
+              <Card>
+                <EmptyState title="Agenda vacía" text="Los próximos partidos aparecen tras la sincronización." />
+              </Card>
+            )}
           </section>
 
           <Card>
@@ -108,13 +219,14 @@ export default function Home({ state, onNavigate, onRegisterLiveView, search }) 
             <div className="row-between" style={{ margin: '10px 0 12px' }}>
               <strong style={{ fontFamily: 'var(--font-head)', fontSize: 18 }}>Nivel {lvl.level}</strong>
               <span className="muted small">
-                {lvl.isMax ? 'Máximo' : `${formatNumber(lvl.xpToNext)} XP al siguiente`}
+                {lvl.isMax ? 'Máximo' : `${xpLabel(lvl.xpToNext)} XP al siguiente`}
               </span>
             </div>
             <ProgressBar value={lvl.progress} />
-            <p className="muted small" style={{ marginTop: 12 }}>
-              {state.completedLessons.length} lecciones completadas · Saldo virtual {formatNumber(state.balance)} BG
-            </p>
+            <div className="row" style={{ gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+              <Tag tone="mint">{progress.data?.completedLessons?.length ?? 0} lecciones</Tag>
+              <Tag>{xpLabel(user.saldo_virtual)} BG disponibles</Tag>
+            </div>
             <Button variant="secondary" block style={{ marginTop: 14 }} onClick={() => onNavigate('profile')}>
               Ver mi perfil
             </Button>
