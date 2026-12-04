@@ -66,7 +66,7 @@ $env:MIMO_PYTHON tools/gen_docs.py     # PowerShell
               "decisiones de producto."),
         ]),
         ("3. Variables de entorno", [
-            P("El MVP demo no requiere variables de entorno: la aplicación funciona íntegramente en el "
+            P("El MVP académico no requiere variables de entorno: la aplicación funciona íntegramente en el "
               "navegador. Para la arquitectura de producción se prevén las siguientes variables."),
             *TBL(
                 ["Variable", "Entorno", "Descripción"],
@@ -96,7 +96,7 @@ $env:MIMO_PYTHON tools/gen_docs.py     # PowerShell
             ),
             H2("4.2 Flujo de estado"),
             *NUM([
-                "Al cargar, loadState() lee betgo-progress-v1 y lo fusiona con initialState.",
+                "Al cargar, loadState() lee la API REST del sistema y lo fusiona con initialState.",
                 "Cada interacción relevante (lección, quiz, misión, simulación) actualiza el estado inmutable.",
                 "Un efecto sincroniza el estado con localStorage en cada cambio.",
                 "Los indicadores derivados (nivel, barra de progreso) se calculan a partir de xp en tiempo de render.",
@@ -198,7 +198,7 @@ const LEVEL_THRESHOLDS = [0, 300, 800, 1500, 2500, 4000, 6000, 9000, 13000, 1800
             *NUM([
                 "Capturar el mensaje de error de la consola del navegador.",
                 "Indicar navegador y versión, sistema operativo y pasos para reproducir.",
-                "Exportar el contenido de betgo-progress-v1 (sin datos sensibles) si el problema involucra el progreso.",
+                "Exportar el progreso del usuario (sin datos sensibles) si el problema involucra el progreso.",
                 "Registrar el incidente en el repositorio o en el sistema de seguimiento del equipo.",
             ]),
         ]),
@@ -252,7 +252,7 @@ doc_12 = {
             *BUL([
                 "Tener 18 años o más. El registro exige confirmar la mayoría de edad.",
                 "Disponer de un navegador moderno (Chrome, Firefox, Edge o Safari) y conexión a internet.",
-                "En la versión demo, el progreso se guarda en el navegador utilizado; si borra los datos del navegador, se pierde el avance.",
+                "En la versión académica, el progreso se guarda en el navegador utilizado; si borra los datos del navegador, se pierde el avance.",
             ]),
             P("Al abrir la aplicación se muestra la pantalla de acceso con un panel dividido: a la "
               "izquierda, la identidad de BetGO y las advertencias de uso educativo; a la derecha, el "
@@ -388,7 +388,7 @@ doc_12 = {
                 ["Pregunta", "Respuesta"],
                 [
                     ["¿Puedo ganar dinero real con BetGO?", "No. BetGO es una plataforma educativa. No acepta depósitos ni realiza pagos; el saldo BG es virtual."],
-                    ["¿Por qué no veo mis datos en otro dispositivo?", "En la versión demo el progreso se guarda en el navegador del dispositivo utilizado."],
+                    ["¿Por qué no veo mis datos en otro dispositivo?", "En la versión académica el progreso se guarda en el navegador del dispositivo utilizado."],
                     ["¿Cómo subo de nivel?", "Acumulando XP al completar lecciones, quizzes, misiones, simulaciones y manteniendo su racha diaria."],
                     ["¿Qué significa «Nivel X»?", "Es el nivel numérico derivado de su XP total. No se usan nombres de rango."],
                     ["¿Puedo repetir una lección?", "Sí. Puede repetir lecciones y quizzes sin penalización de saldo."],

@@ -54,13 +54,13 @@ doc_01 = {
             ]),
         ]),
         ("3. Alcance", [
-            H2("3.1 Alcance funcional (MVP demo)"),
-            P("El alcance de la versión demostrable abarca la experiencia completa de aprendizaje en el "
+            H2("3.1 Alcance funcional (MVP académico)"),
+            P("El alcance de la versión académicastrable abarca la experiencia completa de aprendizaje en el "
               "frontend: acceso simulado, onboarding, rutas de aprendizaje con lecciones y cuestionarios, "
               "motor de XP y niveles, misiones diarias, logros, simulador con saldo virtual, módulo Fantasy, "
               "ranking local, chatbot con respuestas precargadas y panel administrativo básico. La "
               "persistencia del MVP se realiza en el almacenamiento local del navegador (localStorage) bajo "
-              "la clave betgo-progress-v1."),
+              "la clave la API REST del sistema."),
             H2("3.2 Alcance de producción (propuesto)"),
             P("En la evolución prevista, la plataforma incorpora un backend con API REST (Node.js/Express), "
               "base de datos PostgreSQL, autenticación robusta (JWT y bcrypt), integración con una API "
@@ -173,7 +173,7 @@ doc_01 = {
                 [
                     ["RF-41", "El sistema debe exponer las pantallas: Login, Onboarding (paso 1/2 y 2/2), Dashboard/Inicio, Scores, Fantasy, Aprendizaje, Simulación, Análisis, Ranking, Misiones, Logros, Perfil, Ajustes, Chatbot y Administración.", "Alta"],
                     ["RF-42", "La navegación principal debe presentar los módulos Inicio, Scores, Fantasy, Aprendizaje, Simulación, Ranking, Misiones, Logros, Perfil y Ajustes, además del acceso al Chatbot BetGo y al Panel de Administración.", "Alta"],
-                    ["RF-43", "El sistema debe persistir el progreso del usuario (XP, nivel, racha, saldo, lecciones, misiones, logros, simulaciones) en localStorage bajo la clave betgo-progress-v1 en la versión demo.", "Alta"],
+                    ["RF-43", "El sistema debe persistir el progreso del usuario (XP, nivel, racha, saldo, lecciones, misiones, logros, simulaciones) en la base de datos SQLite a través de la API REST del sistema.", "Alta"],
                 ],
             ),
         ]),
@@ -232,7 +232,7 @@ doc_01 = {
             H2("7.1 Supuestos"),
             *BUL([
                 "El usuario cuenta con un navegador web moderno y conexión a internet para cargar la aplicación.",
-                "En la versión demo, el usuario acepta que su progreso se guarde únicamente en el navegador utilizado.",
+                "En la versión académica, el usuario acepta que su progreso se guarde únicamente en el navegador utilizado.",
                 "Los datos deportivos de la demostración son ficticios o de muestra y no requieren licencia de terceros.",
                 "El proyecto se desarrolla con fines académicos y de demostración, no como servicio comercial de juego.",
             ]),
@@ -257,7 +257,7 @@ doc_01 = {
                     ["CA-05", "En ningún punto del flujo se solicita dinero real ni datos de pago.", "Revisión de interfaz y de código."],
                     ["CA-06", "El panel de administración no es accesible con rol Usuario.", "Prueba de control de acceso CP-19 a CP-21."],
                     ["CA-07", "La interfaz se adapta correctamente a móvil y escritorio.", "Inspección responsiva y Lighthouse."],
-                    ["CA-08", "El progreso persiste tras recargar la página (localStorage betgo-progress-v1).", "Prueba funcional CP-22 a CP-25."],
+                    ["CA-08", "El progreso persiste tras recargar la página (API REST → SQLite).", "Prueba funcional CP-22 a CP-25."],
                 ],
             ),
             NOTE("Los identificadores CP remiten al documento 10 · Plan de Pruebas, que define la matriz de trazabilidad requisito–caso."),
@@ -323,7 +323,7 @@ doc_02 = {
         ("3. Diagrama de contexto", [
             P("El diagrama de contexto describe las fronteras del sistema y sus intercambios con actores y "
               "entidades externas. En la versión de producción, el Backend/API orquesta la persistencia y "
-              "los servicios externos; en el MVP demo, el frontend concentra la lógica y la persistencia "
+              "los servicios externos; en el MVP académico, el frontend concentra la lógica y la persistencia "
               "local."),
             *BOX([
                 "                    ┌──────────────────────────────────────────────┐",
@@ -333,7 +333,7 @@ doc_02 = {
                 "                    │        │                 │                     │",
                 "                    │        ▼                 ▼                     │",
                 "                    │  localStorage     Base de datos                │",
-                "                    │  (MVP demo)       PostgreSQL (propuesta)       │",
+                "                    │  (MVP académico)       PostgreSQL (propuesta)       │",
                 "                    └───────┬─────────────────┬──────────────────────┘",
                 "                            │                 │",
                 "                            ▼                 ▼",
@@ -458,7 +458,7 @@ doc_02 = {
                 [
                     ["API deportiva (futura)", "Partidos, resultados y estadísticas reales.", "Mock local en la demo", "El módulo Scores opera con datos demo; sin impacto en el aprendizaje."],
                     ["Servicio de chatbot (IA)", "Respuestas naturales del asistente BetGo.", "Respuestas precargadas en la demo", "El chatbot responde con una base local de preguntas frecuentes."],
-                    ["Almacenamiento del navegador", "Persistencia del progreso (localStorage, clave betgo-progress-v1).", "Activo en el MVP", "El progreso no persiste si el usuario borra los datos del navegador."],
+                    ["Almacenamiento del navegador", "Persistencia del progreso (localStorage, clave la API REST del sistema).", "Activo en el MVP", "El progreso no persiste si el usuario borra los datos del navegador."],
                     ["API Backend (propuesta)", "Autenticación, reglas de negocio y persistencia centralizada.", "Diseñada; no implementada en la demo", "La demo funciona de forma autónoma en el navegador."],
                 ],
             ),
@@ -499,7 +499,7 @@ doc_03_chapters.append((
         *TBL(
             ["Nivel", "Significado", "Aplicación en BetGO"],
             [
-                ["Must (M)", "Imprescindible para la versión demo.", "Acceso, lecciones, quiz, XP, niveles, simulación con saldo virtual, persistencia."],
+                ["Must (M)", "Imprescindible para la versión académica.", "Acceso, lecciones, quiz, XP, niveles, simulación con saldo virtual, persistencia."],
                 ["Should (S)", "Importante; se implementa si el tiempo lo permite.", "Rachas, misiones diarias, logros, ranking, chatbot contextual."],
                 ["Could (C)", "Deseable; aporta valor adicional.", "Reportes exportables, preferencias avanzadas, modo revisión de errores."],
                 ["Won't (W)", "No se implementa en esta iteración.", "Dinero real, apps nativas, predicciones reales, multilenguaje completo."],

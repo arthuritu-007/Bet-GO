@@ -43,7 +43,7 @@ doc_04 = {
                 "      │",
                 "      └──────────►  SERVICIO DE CHATBOT  ─── asistencia IA",
                 "",
-                "  Persistencia en el MVP demo: localStorage (clave betgo-progress-v1)",
+                "  Persistencia en el MVP académico: SQLite vía API REST",
             ]),
             CAP("Figura 1.1 — Vista general de la arquitectura propuesta."),
         ]),
@@ -63,7 +63,7 @@ doc_04 = {
                 "La capa de presentación no accede directamente a la base de datos; se comunica mediante la API.",
                 "La capa de lógica de aplicación concentra las reglas de negocio (saldo virtual, XP, niveles, desbloqueos).",
                 "Los servicios externos se integran a través de adaptadores, de modo que pueden sustituirse sin alterar el núcleo.",
-                "En el MVP demo, las funciones de la API y de persistencia se ejecutan en el frontend, manteniendo los mismos contratos lógicos.",
+                "En el MVP académico, las funciones de la API y de persistencia se ejecutan en el frontend, manteniendo los mismos contratos lógicos.",
             ]),
         ]),
         ("3. Diagrama de componentes", [
@@ -71,7 +71,7 @@ doc_04 = {
               "componente encapsula una responsabilidad y se comunica mediante props y estado global local."),
             *BOX([
                 "┌───────────────────────── BetGO App Shell ─────────────────────────┐",
-                "│  Router / Estado global (betgo-progress-v1)                     │",
+                "│  Router / Estado (API REST → SQLite)                     │",
                 "│                                                                  │",
                 "│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐            │",
                 "│  │ Auth     │ │ Learn    │ │ Sim      │ │ Fantasy  │            │",
@@ -128,7 +128,7 @@ doc_04 = {
                 ["Decisión", "Alternativas consideradas", "Justificación"],
                 [
                     ["SPA con React", "Aplicación multipágina, SSR con Next.js", "La interactividad del simulador y la gamificación favorecen una SPA; Vite aporta build rápido y simplicidad escolar."],
-                    ["Estado local + persistencia en localStorage", "Context API + backend desde el inicio", "Permite un MVP demostrable sin infraestructura; el esquema del estado se documenta para migrarlo a la API."],
+                    ["Estado local + persistencia en localStorage", "Context API + backend desde el inicio", "Permite un MVP académicostrable sin infraestructura; el esquema del estado se documenta para migrarlo a la API."],
                     ["Niveles numéricos de XP (1–10)", "Rangos denominativos (Aprendiz, Amateur…)", "Decisión de producto: los niveles numéricos son objetivos, medibles y fáciles de comunicar en la interfaz («Nivel X» + barra de progreso)."],
                     ["Saldo virtual BG", "Puntos abstractos sin unidad", "Una unidad con nombre (BG) hace tangible la simulación educativa y facilita los ejemplos numéricos, sin valor monetario."],
                     ["Chatbot como componente independiente", "Asistente integrado en cada módulo", "Separación de responsabilidades y reutilización desde cualquier pantalla."],
@@ -136,11 +136,11 @@ doc_04 = {
                     ["CSS propio con identidad oscura", "Framework UI completo (MUI, Tailwind)", "Control total de la identidad visual (verde/negro, acentos lima y menta) y menor peso del bundle."],
                 ],
             ),
-            H2("5.1 MVP demo frente a producción"),
+            H2("5.1 MVP académico frente a producción"),
             *TBL(
-                ["Aspecto", "MVP demo (actual)", "Producción (propuesta)"],
+                ["Aspecto", "MVP académico (actual)", "Producción (propuesta)"],
                 [
-                    ["Persistencia", "localStorage (betgo-progress-v1)", "PostgreSQL con API REST"],
+                    ["Persistencia", "SQLite vía API REST", "PostgreSQL con API REST"],
                     ["Autenticación", "Sesión simulada en el navegador", "JWT + bcrypt + roles en BD"],
                     ["Datos deportivos", "Conjunto local de prueba", "API deportiva externa"],
                     ["Chatbot", "Motor de respuestas precargadas", "Servicio de IA con contexto"],
@@ -203,14 +203,14 @@ doc_05 = {
         "4. Índices sugeridos",
         "5. Código DBML de ejemplo",
         "6. Consultas representativas",
-        "7. Notas de migración desde el MVP demo",
+        "7. Notas de migración desde el MVP académico",
     ],
     "chapters": [
         ("1. Modelo entidad-relación", [
             P("La base de datos de BetGO conecta cuatro áreas funcionales: usuarios, aprendizaje, "
               "simulación deportiva y gamificación. El modelo relacional propuesto se implementará en "
-              "PostgreSQL; en el MVP demo, un subconjunto equivalente del estado se persiste en "
-              "localStorage bajo la clave betgo-progress-v1."),
+              "PostgreSQL; en el MVP académico, un subconjunto equivalente del estado se persiste en "
+              "la base de datos SQLite mediante la API REST."),
             *BOX([
                 " usuarios ──┬──< progreso_lecciones >── lecciones >── cursos",
                 "            ├──< respuestas_usuario  >── preguntas  >── lecciones",
@@ -614,8 +614,8 @@ GROUP BY 1
 ORDER BY 1;
 """),
         ]),
-        ("7. Notas de migración desde el MVP demo", [
-            P("El estado del MVP demo (clave betgo-progress-v1) contiene un subconjunto del modelo: "
+        ("7. Notas de migración desde el MVP académico", [
+            P("El estado del MVP académico (clave la API REST del sistema) contiene un subconjunto del modelo: "
               "xp, nivel derivado, racha, saldo virtual, lecciones completadas, misiones completadas, "
               "historial de simulaciones y nombre visible. La migración a PostgreSQL implica:"),
             *NUM([
@@ -1094,7 +1094,7 @@ doc_07 = {
                 "       │                ├──── [Chatbot] ─────► [AssistantService]",
                 "       │                └──── [AdminModule] ──► [AdminAPI]",
                 "       │",
-                "       └──► [StateStore: betgo-progress-v1] ──► [localStorage]",
+                "       └──► [API REST] ──► [SQLite db/betgo.sqlite]",
                 "                                         └──► [PostgreSQL] (producción)",
             ]),
             CAP("Figura 6.1 — Componentes y contratos de comunicación."),

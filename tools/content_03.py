@@ -30,7 +30,7 @@ doc_08 = {
                 [
                     ["Frontend", "React 18 + Vite", "Aplicación SPA con componentes funcionales y hooks."],
                     ["Estilos", "CSS3 (identidad propia)", "Tema oscuro verde/negro con acentos lima y menta; sin framework CSS externo."],
-                    ["Persistencia (demo)", "localStorage", "Clave betgo-progress-v1: XP, nivel, racha, saldo, progreso."],
+                    ["Persistencia (demo)", "localStorage", "API REST sobre SQLite: XP, nivel, racha, saldo, progreso."],
                     ["Backend (propuesto)", "Node.js + Express", "API REST para autenticación, progreso y simulaciones."],
                     ["Base de datos (propuesta)", "PostgreSQL", "Modelo relacional descrito en el documento 05."],
                     ["Datos deportivos", "Mock local / API externa", "Partidos y cuotas demo en la MVP; API real en producción."],
@@ -109,7 +109,7 @@ npm run preview
             ]),
         ]),
         ("5. Módulo de estado (localStorage)", [
-            P("El estado de la aplicación se serializa en el navegador bajo la clave betgo-progress-v1. "
+            P("El estado de la aplicación se serializa en el navegador bajo la clave la API REST del sistema. "
               "El esquema es estable y versionado: futuras migraciones pueden transformar estados "
               "antiguos al cargarlos."),
             H2("5.1 Esquema del estado"),
@@ -142,7 +142,7 @@ npm run preview
             *PRE("""
 function loadState() {
   try {
-    const saved = localStorage.getItem('betgo-progress-v1')
+    const saved = await api.get('/progress')
     return saved ? { ...initialState, ...JSON.parse(saved) } : initialState
   } catch {
     return initialState
@@ -150,7 +150,7 @@ function loadState() {
 }
 
 useEffect(() => {
-  localStorage.setItem('betgo-progress-v1', JSON.stringify(appState))
+  await api.patch('/me', appState)
 }, [appState])
 """),
             P("La carga siempre fusiona el estado guardado con el estado inicial, de modo que la "
@@ -522,7 +522,7 @@ doc_10 = {
                     ["CP-20", "Acceso admin denegado", "1. Sesión con rol Usuario. 2. Intentar abrir panel.", "Acceso denegado."],
                     ["CP-21", "Gestión de lección", "1. Admin crea/edita lección. 2. Usuario abre Aprendizaje.", "Contenido actualizado visible."],
                     ["CP-22", "Persistencia del progreso", "1. Completar lección. 2. Recargar la página.", "XP, nivel y lecciones conservados."],
-                    ["CP-23", "Estado corrupto de localStorage", "1. Escribir JSON inválido en betgo-progress-v1. 2. Recargar.", "La aplicación carga el estado inicial sin errores."],
+                    ["CP-23", "Estado corrupto de localStorage", "1. Escribir JSON inválido en la API REST del sistema. 2. Recargar.", "La aplicación carga el estado inicial sin errores."],
                     ["CP-24", "Misión diaria", "1. Abrir Misiones. 2. Completar una misión.", "Misión marcada; +15 XP."],
                     ["CP-25", "Logro desbloqueado", "1. Completar la ruta Fundamentos.", "Logro correspondiente otorgado y visible."],
                     ["CP-26", "Ranking", "1. Abrir Ranking.", "Tabla ordenada por XP con la fila del usuario resaltada."],
