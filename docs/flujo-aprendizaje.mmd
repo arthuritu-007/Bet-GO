@@ -1,0 +1,17 @@
+flowchart TD
+    A["Inicio / Dashboard"] --> B["Seleccionar ruta de aprendizaje"]
+    B --> C["Leer lección y ejemplo"]
+    C --> D["Resolver cuestionario"]
+    D --> E{"¿Respuesta correcta?"}
+    E -- "Sí" --> F["Registrar XP de acierto"]
+    E -- "No" --> G["Mostrar explicación y permitir reintento"]
+    G --> D
+    F --> H["Completar lección"]
+    H --> I["Registrar XP de lección y progreso"]
+    I --> J{"¿Ruta completada?"}
+    J -- "Sí" --> K["Desbloquear siguiente ruta"]
+    J -- "No" --> L["Continuar practicando"]
+    K --> M["Simulación con saldo virtual BG"]
+    L --> M
+    M --> N["Analizar resultado y decisiones"]
+    N --> O["Consultar progreso, nivel XP y misiones"]

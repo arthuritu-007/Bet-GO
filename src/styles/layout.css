@@ -1,0 +1,254 @@
+/* ============ Shell de la aplicación ============ */
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--sidebar-w);
+  background: var(--bg-deep);
+  border-right: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  padding: 22px 14px 16px;
+  z-index: 40;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 10px 26px;
+  cursor: pointer;
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--accent), #6fce8f);
+  color: var(--accent-ink);
+  font-family: var(--font-head);
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 8px 24px rgba(148, 214, 110, 0.22);
+}
+
+.brand strong {
+  font-family: var(--font-head);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text-strong);
+}
+
+.nav {
+  display: grid;
+  gap: 3px;
+}
+
+.nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  transition: 0.16s ease;
+  border: 1px solid transparent;
+  position: relative;
+}
+
+.nav-item svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.nav-item:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.nav-item.active {
+  background: var(--panel-2);
+  border-color: var(--mint-dim);
+  color: var(--text-strong);
+}
+
+.nav-item.active svg {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.nav-item.active::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.sidebar-foot {
+  margin-top: auto;
+  display: grid;
+  gap: 12px;
+}
+
+.sidebar-level {
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 13px;
+  padding: 14px;
+}
+
+.sidebar-level .level-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 9px;
+}
+
+.sidebar-level strong {
+  font-family: var(--font-head);
+  font-size: 15px;
+  color: var(--text-strong);
+}
+
+.sidebar-level .xp {
+  font-size: 11px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.sidebar-note {
+  font-size: 10.5px;
+  color: var(--muted-2);
+  text-align: center;
+  line-height: 1.5;
+  padding: 0 6px;
+}
+
+/* ============ Área principal + topbar ============ */
+.main {
+  flex: 1;
+  margin-left: var(--sidebar-w);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 28px;
+  background: rgba(11, 18, 14, 0.86);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.search {
+  flex: 1;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 14px;
+  color: var(--muted-2);
+}
+
+.search input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  padding: 12px 0;
+  color: var(--text);
+}
+
+.search input::placeholder {
+  color: var(--muted-2);
+}
+
+.topbar-chips {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.content {
+  padding: 26px 28px 48px;
+  width: 100%;
+  max-width: 1280px;
+}
+
+/* ============ Navegación inferior (móvil) ============ */
+.bottom-nav {
+  display: none;
+  position: fixed;
+  inset: auto 0 0 0;
+  background: var(--bg-deep);
+  border-top: 1px solid var(--line-soft);
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  z-index: 50;
+}
+
+.bottom-nav .nav-item {
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 4px;
+  font-size: 10px;
+  border-radius: 10px;
+}
+
+.bottom-nav .nav-item.active::after {
+  display: none;
+}
+
+/* ============ Responsive ============ */
+@media (max-width: 1100px) {
+  .content {
+    padding: 22px 18px 48px;
+  }
+  .topbar {
+    padding: 14px 18px;
+  }
+}
+
+@media (max-width: 860px) {
+  .sidebar {
+    display: none;
+  }
+  .main {
+    margin-left: 0;
+    padding-bottom: 78px;
+  }
+  .bottom-nav {
+    display: flex;
+    justify-content: space-around;
+    gap: 2px;
+  }
+  .topbar .search {
+    max-width: none;
+  }
+  .topbar-chips .chip span.label {
+    display: none;
+  }
+}
