@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
-import { useAppState } from './hooks/useAppState.js'
-import { levelFromXp } from './data/levels.js'
+import { useCallback, useEffect, useState } from 'react'
+import { AuthProvider, useAuth } from './hooks/useAuth.jsx'
+import { api } from './api/client.js'
 import { AppShell } from './components/Layout.jsx'
 import Chatbot from './components/Chatbot.jsx'
+import Tour from './components/Tour.jsx'
 import Login from './pages/Login.jsx'
-import Onboarding from './pages/Onboarding.jsx'
 import Home from './pages/Home.jsx'
 import Scores from './pages/Scores.jsx'
 import Fantasy from './pages/Fantasy.jsx'
@@ -17,93 +17,69 @@ import Profile from './pages/Profile.jsx'
 import Settings from './pages/Settings.jsx'
 import Admin from './pages/Admin.jsx'
 
-export default function App() {
-  const app = useAppState()
-  const { state } = app
+function Workspace() {
+  const { user, setUser, booting, logout, refreshUser } = useAuth()
   const [page, setPage] = useState('home')
   const [search, setSearch] = useState('')
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('betgo-sidebar') === '1'
+    } catch {
+      return false
+    }
+  })
   const [toast, setToast] = useState(null)
-
-  const authed = state.session.authComplete
-  const onboarded = state.session.onboardingComplete
 
   useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(null), 2400)
+    const t = setTimeout(() => setToast(null), 2600)
     return () => clearTimeout(t)
   }, [toast])
 
-  useEffect(() => {
-    // Desbloqueo de logros derivados del estado actual.
-    const ids = []
-    if (state.completedLessons.length >= 1) ids.push('ach-1')
-    if (state.completedLessons.length >= 5) ids.push('ach-2')
-    if (Object.values(state.quizResults).some((r) => r && r.correct === r.total)) ids.push('ach-4')
-    if (state.simulationHistory.length >= 1) ids.push('ach-7')
-    if (state.simulationHistory.length >= 10) ids.push('ach-8')
-    if (state.streak >= 3) ids.push('ach-9')
-    if (state.streak >= 7) ids.push('ach-10')
-    if (levelFromXp(state.xp).level >= 5) ids.push('ach-11')
-    if (state.fantasyLineups.length >= 1) ids.push('ach-12')
-    if (ids.length) app.unlockAchievements(ids)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.completedLessons.length, state.simulationHistory.length, state.streak, state.xp, state.fantasyLineups.length])
-
-  function handleEnter({ name, email, mode }) {
-    app.updateSession({
-      authComplete: true,
-      name: name.charAt(0).toUpperCase() + name.slice(1),
-      email,
-      mode: mode || 'learn',
+  const toggleCollapse = useCallback(() => {
+    setCollapsed((v) => {
+      try {
+        window.localStorage.setItem('betgo-sidebar', v ? '0' : '1')
+      } catch {
+        // Preferencia solo de esta sesión.
+      }
+      return !v
     })
-    setToast('Bienvenido a BetGO')
-    setPage('home')
-  }
+  }, [])
 
-  function handleOnboarding({ name, mode }) {
-    app.updateSession({
-      onboardingComplete: true,
-      name: name.charAt(0).toUpperCase() + name.slice(1),
-      mode,
-    })
-    setToast('Perfil listo · +10 XP de bienvenida')
-    app.addXp(10, 'onboarding')
-    setPage(mode === 'test' ? 'learn' : 'home')
-  }
+  const toggleTheme = useCallback(async () => {
+    const tema = user.tema === 'light' ? 'dark' : 'light'
+    document.documentElement.dataset.theme = tema
+    setUser({ ...user, tema })
+    try {
+      await api.patch('/me', { tema })
+    } catch {
+      // El cambio visual ya se aplicó; se reintenta con la próxima operación.
+    }
+  }, [user, setUser])
 
-  function handleCompleteLesson(lessonId, correct, total) {
-    app.completeLesson(lessonId, correct, total)
-    setToast('Progreso registrado · XP ganado')
-  }
+  const finishTour = useCallback(async () => {
+    setUser({ ...user, tour_completado: 1 })
+    try {
+      await api.patch('/me', { tour_completado: 1 })
+    } catch {
+      // sin interacción
+    }
+    setToast('Recorrido completado · ¡bienvenido!')
+  }, [user, setUser])
 
-  function handleRunSimulation(entry) {
-    app.runSimulation(entry)
-    setToast('Simulación registrada · +20 XP')
-  }
-
-  function handleClaimMission(id, xp) {
-    app.claimMission(id, xp)
-    setToast(`Misión reclamada · +${xp} XP`)
-  }
-
-  function handleSaveLineup(ids) {
-    app.saveFantasyLineup(ids)
-    setToast('Plantilla publicada · +12 XP')
-  }
-
-  if (!authed) {
+  if (booting) {
     return (
-      <>
-        <Login onEnter={handleEnter} />
-        {toast ? <div className="xp-toast">{toast}</div> : null}
-      </>
+      <div className="tour-veil" style={{ display: 'grid', placeItems: 'center' }}>
+        <p className="muted">Cargando BetGO…</p>
+      </div>
     )
   }
 
-  if (!onboarded) {
+  if (!user) {
     return (
       <>
-        <Onboarding initialName={state.session.name} onComplete={handleOnboarding} />
+        <Login onDone={refreshUser} notify={setToast} />
         {toast ? <div className="xp-toast">{toast}</div> : null}
       </>
     )
@@ -112,72 +88,67 @@ export default function App() {
   let content = null
   switch (page) {
     case 'home':
-      content = (
-        <Home
-          state={state}
-          search={search}
-          onNavigate={setPage}
-          onRegisterLiveView={app.registerLiveView}
-        />
-      )
+      content = <Home user={user} search={search} onNavigate={setPage} notify={setToast} />
       break
     case 'scores':
-      content = <Scores search={search} onNavigate={setPage} />
+      content = <Scores search={search} onNavigate={setPage} notify={setToast} />
       break
     case 'fantasy':
-      content = <Fantasy state={state} onSaveLineup={handleSaveLineup} />
+      content = <Fantasy user={user} notify={setToast} onXp={refreshUser} />
       break
     case 'learn':
-      content = <Learn state={state} search={search} onCompleteLesson={handleCompleteLesson} />
+      content = <Learn user={user} search={search} notify={setToast} onXp={refreshUser} />
       break
     case 'simulation':
-      content = <Simulation state={state} onRunSimulation={handleRunSimulation} />
+      content = <Simulation user={user} notify={setToast} onXp={refreshUser} />
       break
     case 'ranking':
-      content = <Ranking state={state} />
+      content = <Ranking user={user} />
       break
     case 'missions':
-      content = <Missions state={state} onClaimMission={handleClaimMission} />
+      content = <Missions user={user} notify={setToast} onXp={refreshUser} />
       break
     case 'achievements':
-      content = <Achievements state={state} />
+      content = <Achievements user={user} />
       break
     case 'profile':
-      content = <Profile state={state} onNavigate={setPage} onLogout={app.logout} />
+      content = <Profile user={user} onNavigate={setPage} onLogout={logout} />
       break
     case 'settings':
-      content = (
-        <Settings
-          state={state}
-          onUpdateSettings={app.updateSettings}
-          onReset={app.resetProgress}
-          onLogout={app.logout}
-          onNavigate={setPage}
-        />
-      )
+      content = <Settings user={user} onNavigate={setPage} onLogout={logout} onToggleTheme={toggleTheme} notify={setToast} setUser={setUser} />
       break
     case 'admin':
-      content = <Admin onBack={() => setPage('home')} />
+      content = user.rol === 'usuario' ? <Home user={user} onNavigate={setPage} notify={setToast} /> : <Admin user={user} notify={setToast} />
       break
     default:
-      content = <Home state={state} search={search} onNavigate={setPage} onRegisterLiveView={app.registerLiveView} />
+      content = <Home user={user} search={search} onNavigate={setPage} notify={setToast} />
   }
 
   return (
     <>
       <AppShell
-        active={page === 'admin' ? 'settings' : page}
+        active={page}
         onNavigate={setPage}
-        xp={state.xp}
-        streak={state.streak}
-        name={state.session.name}
+        user={user}
         search={search}
         onSearch={setSearch}
+        collapsed={collapsed}
+        onToggleCollapse={toggleCollapse}
+        onToggleTheme={toggleTheme}
       >
         {content}
       </AppShell>
       <Chatbot />
+      {!user.tour_completado ? <Tour isAdmin={user.rol !== 'usuario'} onDone={finishTour} /> : null}
       {toast ? <div className="xp-toast">{toast}</div> : null}
     </>
+  )
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <Workspace />
+    </AuthProvider>
   )
 }

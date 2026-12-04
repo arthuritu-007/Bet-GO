@@ -39,51 +39,62 @@ Fuentes de XP: lección completada +10, acierto de quiz +5, quiz perfecto +15, m
 
 ## Requisitos técnicos
 
-- Node.js 18 o superior
+- Node.js 22 o superior (probado con Node 26)
 - npm 9 o superior
 
 ## Instalación y ejecución
 
 ```bash
 npm install
-npm run dev      # servidor de desarrollo
-npm run build    # compilación de producción
-npm run preview  # vista previa del build
+npm run server    # API REST + base de datos en http://127.0.0.1:3001
+npm run dev       # Frontend en http://127.0.0.1:5173
+npm test          # Pruebas automatizadas del servidor
+npm run build     # Compilación de producción
 ```
+
+## Cuentas de acceso
+
+| Correo | Contraseña | Rol |
+| --- | --- | --- |
+| `admin@betgo.local` | `Admin123!` | Administrador |
+| `editor@betgo.local` | `Editor123!` | Editor de contenido |
+| `alumno@betgo.local` | `Alumno123!` | Estudiante |
+
+También puedes crear tu propia cuenta desde la pantalla de acceso.
 
 ## Estructura del proyecto
 
 ```
 Bet-GO/
 ├── BETGO_DOCUMENTACION/       # 17 documentos PDF del proyecto
-├── docs/                      # diagramas (mermaid)
-├── public/
-├── src/
-│   ├── components/            # UI compartida (layout, tarjetas, chatbot, quiz)
-│   ├── data/                  # niveles, contenido educativo, deportes, gamificación
-│   ├── hooks/                 # estado de la aplicación (localStorage)
-│   ├── pages/                 # pantallas (login, onboarding, home, scores, ...)
-│   ├── styles/                # tokens de diseño y estilos
-│   └── utils/                 # formatos y cálculos (probabilidad implícita, EV)
-├── index.html
-├── package.json
-└── vite.config.js
+├── db/                        # Base de datos SQLite (db/betgo.sqlite)
+├── db-viewer/                 # Visor web de tablas y datos de la BD
+├── docs/                      # API.md, diagramas y criterios de evaluación
+├── server/                    # Backend Express + node:sqlite
+│   ├── routes/                # Endpoints REST por dominio
+│   ├── sports/espn.js         # Integración con datos deportivos reales (ESPN)
+│   └── tests/                 # Pruebas automatizadas (node:test)
+├── src/                       # Frontend React
+│   ├── api/                   # Cliente HTTP
+│   ├── components/            # UI compartida (ventanas, layout, tour, chatbot)
+│   ├── data/                  # Niveles XP y catálogos
+│   ├── hooks/                 # Autenticación y acceso a datos
+│   ├── pages/                 # Pantallas (inicio, scores, aprendizaje, admin…)
+│   └── styles/                # Tokens de diseño y temas claro/oscuro
+├── tools/                     # Generadores (PDFs, BD, visor)
+└── index.html
 ```
 
-## Persistencia
+## Persistencia y datos reales
 
-El prototipo guarda el progreso en `localStorage` bajo la clave `betgo-progress-v1`. No existen cuentas reales ni se envían datos a servidores.
-
-## Documentación del proyecto
-
-La carpeta `BETGO_DOCUMENTACION/` contiene 17 documentos PDF organizados en cinco secciones (análisis, arquitectura y diseño, desarrollo, manuales y documentación educativa). Pueden regenerarse de forma reproducible con:
-
-```bash
-python tools/gen_docs.py
-```
+- Los datos viven en `db/betgo.sqlite` (API REST con CRUD completo y roles).
+- Los partidos provienen de la API pública de ESPN (LaLiga, Premier, Serie A, NFL, NBA, NHL), cacheados en la base de datos. Las simulaciones pueden liquidarse con el **resultado real** del partido.
+- El progreso (XP, niveles, rachas, misiones, logros) se calcula en el servidor.
 
 ## Tecnologías
 
-- **Frontend:** React 18 + Vite + CSS (identidad oscura verde/negro con acentos lima/menta)
-- **Iconografía:** lucide-react
-- **Arquitectura propuesta (documentación):** Frontend → Backend/API (Node/Express) → PostgreSQL → API deportiva + servicio de chatbot
+- **Frontend:** React 18 + Vite + CSS (temas claro/oscuro, ventanas de detalle, menú retráctil)
+- **Backend:** Node + Express + `node:sqlite` (sin compilación nativa)
+- **Datos deportivos:** ESPN site API (pública, sin clave)
+- **Pruebas:** `node:test` (37 pruebas)
+- **Documentación:** 17 PDFs regenerables con `tools/gen_docs.py`

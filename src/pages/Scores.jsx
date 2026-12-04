@@ -1,105 +1,219 @@
 import { useState } from 'react'
-import { featuredMatch, liveMatches, upcomingMatches, leagues } from '../data/sports.js'
-import { FeaturedMatch, LiveMatchCard, UpcomingList } from '../components/MatchCards.jsx'
-import { PageHeader, SectionHeader, Card, Tag, EmptyState } from '../components/ui.jsx'
+import { Newspaper, RefreshCw, Loader2, Swords, Clock, Radio } from 'lucide-react'
+import { useApi } from '../hooks/useAuth.jsx'
+import { api, xpLabel } from '../api/client.js'
 import { probabilityFromOdd, impliedMargin } from '../utils/format.js'
+import { PageHeader, SectionHeader, Card, Tag, EmptyState, Button } from '../components/ui.jsx'
+import Ventana from '../components/Ventana.jsx'
 
-export default function Scores({ search, onNavigate }) {
+const LEAGUE_FILTERS = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'LaLiga', label: 'LaLiga' },
+  { id: 'Premier League', label: 'Premier' },
+  { id: 'Serie A', label: 'Serie A' },
+  { id: 'NFL', label: 'NFL' },
+  { id: 'NBA', label: 'NBA' },
+  { id: 'NHL', label: 'NHL' },
+]
+
+export default function Scores({ search, onNavigate, notify, user }) {
+  const matches = useApi('/matches')
   const [league, setLeague] = useState('todos')
+  const [selected, setSelected] = useState(null)
   const q = (search || '').toLowerCase()
 
-  const upcoming = upcomingMatches.filter((m) => {
-    const matchesLeague = league === 'todos' || m.league.toLowerCase().includes(league)
-    const matchesQuery = !q || `${m.home} ${m.away} ${m.league}`.toLowerCase().includes(q)
-    return matchesLeague && matchesQuery
+  const all = Array.isArray(matches.data) ? matches.data : matches.data?.items || []
+  const filtered = all.filter((m) => {
+    const okLeague = league === 'todos' || (m.liga || '').toLowerCase().includes(league.toLowerCase())
+    const okQuery = !q || `${m.equipo_local} ${m.equipo_visit} ${m.liga}`.toLowerCase().includes(q)
+    return okLeague && okQuery
   })
+  const live = filtered.filter((m) => m.estado === 'en_vivo')
+  const upcoming = filtered.filter((m) => m.estado === 'programado')
+  const finished = filtered.filter((m) => m.estado === 'finalizado')
+
+  async function sync() {
+    try {
+      const r = await api.post('/matches/sync', {})
+      notify?.(`Sincronizado: ${r.sincronizados} partidos · ${r.liquidadas} simulaciones liquidadas`)
+      matches.reload()
+    } catch (e) {
+      notify?.(e.message)
+    }
+  }
+
+  function MatchRow({ m }) {
+    return (
+      <button type="button" className="lesson-row" onClick={() => setSelected(m)}>
+        <span className={`lesson-check ${m.estado === 'finalizado' ? 'done' : ''}`} style={{ width: 40, borderRadius: 10 }}>
+          {m.estado === 'en_vivo' ? <Radio size={15} /> : m.estado === 'finalizado' ? '✓' : <Clock size={15} />}
+        </span>
+        <span className="meta">
+          <strong>
+            {m.equipo_local} vs {m.equipo_visit}
+          </strong>
+          <small>
+            {m.liga} ·{' '}
+            {m.fecha ? new Date(m.fecha).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Por confirmar'}
+            {m.estado === 'finalizado' ? ` · ${m.marcador_local}-${m.marcador_visit}` : ''}
+          </small>
+        </span>
+        {m.cuota_local ? <Tag tone="lime">{Number(m.cuota_local).toFixed(2)}</Tag> : <Tag>—</Tag>}
+      </button>
+    )
+  }
 
   return (
     <>
       <PageHeader
         eyebrow="Deportes"
         title="Scores y partidos"
-        description="Consulta marcadores, cuotas y probabilidad implícita de partidos de demostración. Los datos son informativos y educativos."
+        description="Calendario y resultados con datos reales de ESPN, convertidos en cuotas decimales para el análisis educativo."
+        action={
+          user.rol !== 'usuario' ? (
+            <Button variant="secondary" size="sm" style={{ marginTop: 12 }} onClick={sync}>
+              <RefreshCw size={14} /> Sincronizar ligas
+            </Button>
+          ) : null
+        }
       />
 
       <div className="tabs" style={{ marginBottom: 24 }}>
-        <button type="button" className={`tab ${league === 'todos' ? 'active' : ''}`} onClick={() => setLeague('todos')}>
-          Todos
-        </button>
-        {leagues.map((l) => (
-          <button
-            key={l.id}
-            type="button"
-            className={`tab ${league === l.id ? 'active' : ''}`}
-            onClick={() => setLeague(l.id)}
-          >
-            {l.name}
+        {LEAGUE_FILTERS.map((l) => (
+          <button key={l.id} type="button" className={`tab ${league === l.id ? 'active' : ''}`} onClick={() => setLeague(l.id)}>
+            {l.label}
           </button>
         ))}
       </div>
 
-      <div className="home-grid">
-        <div className="stack" style={{ gap: 24 }}>
-          <section>
-            <SectionHeader eyebrow="Partido destacado" title="En juego" />
-            <FeaturedMatch match={featuredMatch} onExplore={() => onNavigate('simulation')} />
-          </section>
+      {matches.loading ? (
+        <Card>
+          <span className="muted small">
+            <Loader2 size={14} className="spin" /> Cargando partidos…
+          </span>
+        </Card>
+      ) : (
+        <div className="home-grid">
+          <div className="stack" style={{ gap: 24 }}>
+            <section>
+              <SectionHeader eyebrow="En juego" title={`Partidos en vivo (${live.length})`} />
+              {live.length ? live.map((m) => <MatchRow key={m.id} m={m} />) : <Card><EmptyState title="Ahora mismo sin partidos en vivo" text="Consulta la agenda o los resultados recientes." /></Card>}
+            </section>
+            <section>
+              <SectionHeader eyebrow="Agenda" title={`Próximos (${upcoming.length})`} />
+              {upcoming.length ? upcoming.map((m) => <MatchRow key={m.id} m={m} />) : <Card><EmptyState title="Sin próximos partidos" text="Sincroniza las ligas para cargar el calendario." /></Card>}
+            </section>
+            <section>
+              <SectionHeader eyebrow="Resultados" title={`Finalizados (${finished.length})`} />
+              {finished.length ? finished.map((m) => <MatchRow key={m.id} m={m} />) : <Card><EmptyState title="Sin resultados recientes" text="Los resultados reales cargan con la sincronización." /></Card>}
+            </section>
+          </div>
 
-          <section>
-            <SectionHeader eyebrow="Mercado educativo" title="Cómo leer estas cuotas" />
+          <div className="stack" style={{ gap: 24 }}>
             <Card>
-              <p className="muted" style={{ fontSize: 13.5, marginBottom: 14 }}>
-                La probabilidad implícita es 1 / cuota. La suma de todos los resultados supera el 100%: esa diferencia es el
-                margen del mercado. Practica el cálculo con datos reales de tu liga favorita.
+              <p className="eyebrow">Cómo leer las cuotas</p>
+              <p className="muted" style={{ fontSize: 13.5, margin: '10px 0 14px' }}>
+                La probabilidad implícita es 1 / cuota decimal. Si sumas las implícitas de todos los resultados, el total supera el 100%: ese exceso es el margen del mercado.
               </p>
-              <div className="grid-3">
-                {[featuredMatch.odds.home, featuredMatch.odds.draw, featuredMatch.odds.away].map((o, i) => (
-                  <div key={i} className="odd-cell">
-                    <span className="label">{['Local', 'Empate', 'Visitante'][i]}</span>
-                    <span className="value">{o.toFixed(2)}</span>
-                    <span className="impl">{probabilityFromOdd(o)}% implícita</span>
-                  </div>
-                ))}
-              </div>
-              <p className="muted small" style={{ marginTop: 12 }}>
-                Margen total:{' '}
-                <strong style={{ color: 'var(--accent)' }}>
-                  {impliedMargin([featuredMatch.odds.home, featuredMatch.odds.draw, featuredMatch.odds.away])}%
-                </strong>
-              </p>
+              <Button variant="secondary" size="sm" onClick={() => onNavigate('learn')}>
+                Ver lección de cuotas
+              </Button>
             </Card>
-          </section>
+            <Card>
+              <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+                <Swords size={18} color="var(--accent)" style={{ marginTop: 2 }} />
+                <div>
+                  <p className="eyebrow">Práctica</p>
+                  <p className="muted small">
+                    Selecciona un partido para ver su detalle y abrir directamente el simulador con el resultado que analices.
+                  </p>
+                </div>
+              </div>
+            </Card>
+          </div>
         </div>
+      )}
 
-        <div className="stack" style={{ gap: 24 }}>
-          <section>
-            <SectionHeader eyebrow="Actualización" title="Partidos en vivo" />
-            {liveMatches.map((m) => (
-              <LiveMatchCard key={m.id} match={m} onOpen={() => onNavigate('simulation')} />
-            ))}
-          </section>
-
-          <section>
-            <SectionHeader eyebrow="Agenda" title="Próximos partidos" />
-            {upcoming.length ? (
-              <UpcomingList matches={upcoming} />
-            ) : (
-              <EmptyState title="Sin resultados" text="Prueba con otra liga u otro término de búsqueda." />
-            )}
-          </section>
-
-          <Card>
-            <p className="eyebrow">Aviso</p>
-            <div className="row" style={{ alignItems: 'flex-start', gap: 10 }}>
-              <Tag tone="lime">18+</Tag>
-              <p className="muted small">
-                BetGO es una plataforma educativa. No acepta depósitos ni retiros y no ofrece apuestas con dinero real. Las
-                cuotas mostradas son datos de demostración con fines de aprendizaje.
-              </p>
+      <Ventana
+        open={!!selected}
+        onClose={() => setSelected(null)}
+        eyebrow={selected?.liga}
+        title={selected ? `${selected.equipo_local} vs ${selected.equipo_visit}` : ''}
+        subtitle={selected?.fecha ? new Date(selected.fecha).toLocaleString('es-ES', { dateStyle: 'full', timeStyle: 'short' }) : ''}
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setSelected(null)}>
+              Cerrar
+            </Button>
+            <Button
+              onClick={() => {
+                setSelected(null)
+                onNavigate('simulation')
+              }}
+            >
+              <Newspaper size={15} /> Simular este escenario
+            </Button>
+          </>
+        }
+      >
+        {selected ? (
+          <>
+            <div className="detail-hero">
+              <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+                <div className="row" style={{ gap: 12 }}>
+                  {selected.logo_local ? <img src={selected.logo_local} alt="" style={{ width: 44, height: 44 }} /> : null}
+                  <strong style={{ fontSize: 17 }}>{selected.equipo_local}</strong>
+                  <span className="muted">vs</span>
+                  <strong style={{ fontSize: 17 }}>{selected.equipo_visit}</strong>
+                  {selected.logo_visit ? <img src={selected.logo_visit} alt="" style={{ width: 44, height: 44 }} /> : null}
+                </div>
+                <Tag tone={selected.estado === 'en_vivo' ? 'mint' : 'neutral'}>
+                  {selected.estado === 'en_vivo' ? 'EN VIVO' : selected.estado === 'finalizado' ? `FINAL ${selected.marcador_local}-${selected.marcador_visit}` : 'PROGRAMADO'}
+                </Tag>
+              </div>
             </div>
-          </Card>
-        </div>
-      </div>
+
+            {selected.cuota_local ? (
+              <>
+                <p className="eyebrow">Cuotas decimales y probabilidad implícita</p>
+                <div className="odds-row" style={{ marginBottom: 16 }}>
+                  {[
+                    ['Local', selected.cuota_local],
+                    ['Empate', selected.cuota_empate],
+                    ['Visitante', selected.cuota_visit],
+                  ].map(([label, odd]) =>
+                    odd ? (
+                      <div key={label} className="odd-cell">
+                        <span className="label">{label}</span>
+                        <span className="value">{Number(odd).toFixed(2)}</span>
+                        <span className="impl">{probabilityFromOdd(Number(odd))}% implícita</span>
+                      </div>
+                    ) : null,
+                  )}
+                </div>
+                <p className="muted small">
+                  Margen del mercado:{' '}
+                  <strong style={{ color: 'var(--accent)' }}>
+                    {impliedMargin([Number(selected.cuota_local), Number(selected.cuota_empate), Number(selected.cuota_visit)].filter(Boolean))}%
+                  </strong>
+                </p>
+              </>
+            ) : (
+              <p className="muted small">Este partido no tiene cuotas publicadas; aún puedes estudiar su contexto y estadísticas.</p>
+            )}
+
+            <div className="detail-hero" style={{ marginTop: 18 }}>
+              <p className="eyebrow">Datos</p>
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                <Tag>{selected.id_externo ? `ESPN #${selected.id_externo}` : 'Registro interno'}</Tag>
+                <Tag>{selected.liga}</Tag>
+                {selected.posesion_local != null ? <Tag tone="mint">Posesión {selected.posesion_local}% / {selected.posesion_visit}%</Tag> : null}
+              </div>
+            </div>
+          </>
+        ) : null}
+      </Ventana>
     </>
   )
 }

@@ -289,7 +289,7 @@
   font-size: 22px;
   line-height: 1.05;
   text-align: right;
-  color: rgba(115, 226, 180, 0.12);
+  color: rgba(56, 189, 248, 0.12);
   letter-spacing: 0.06em;
   pointer-events: none;
   text-transform: uppercase;
@@ -400,7 +400,7 @@
 }
 
 .lesson-check.done {
-  background: rgba(115, 226, 180, 0.15);
+  background: rgba(56, 189, 248, 0.15);
   border-color: var(--mint);
   color: var(--mint);
 }
@@ -444,12 +444,12 @@
 
 .quiz-option.selected {
   border-color: var(--accent);
-  background: rgba(200, 241, 105, 0.1);
+  background: rgba(91, 156, 255, 0.1);
 }
 
 .quiz-option.correct {
   border-color: var(--mint);
-  background: rgba(115, 226, 180, 0.12);
+  background: rgba(56, 189, 248, 0.12);
 }
 
 .quiz-option.wrong {
@@ -476,7 +476,7 @@
 
 .sim-pick button.selected {
   border-color: var(--accent);
-  background: rgba(200, 241, 105, 0.1);
+  background: rgba(91, 156, 255, 0.1);
   color: var(--accent);
 }
 
@@ -493,8 +493,8 @@
 }
 
 .sim-result.win {
-  border-color: rgba(115, 226, 180, 0.4);
-  background: rgba(115, 226, 180, 0.08);
+  border-color: rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.08);
 }
 
 .sim-result.loss {
@@ -515,7 +515,7 @@
 }
 
 .rank-me td {
-  background: rgba(200, 241, 105, 0.07);
+  background: rgba(91, 156, 255, 0.07);
 }
 
 .avatar-xs {
@@ -549,7 +549,7 @@
 }
 
 .mission-card.done {
-  border-color: rgba(115, 226, 180, 0.3);
+  border-color: rgba(56, 189, 248, 0.3);
 }
 
 .ach-card {
@@ -576,8 +576,8 @@
 }
 
 .ach-card:not(.locked) .ach-icon {
-  border-color: rgba(200, 241, 105, 0.4);
-  background: rgba(200, 241, 105, 0.1);
+  border-color: rgba(91, 156, 255, 0.4);
+  background: rgba(91, 156, 255, 0.1);
 }
 
 /* ============ Perfil ============ */
@@ -593,7 +593,7 @@
   border-radius: 20px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--accent), #6fce8f);
+  background: linear-gradient(135deg, var(--accent), #2f6feb);
   color: var(--accent-ink);
   font-family: var(--font-head);
   font-weight: 800;
@@ -631,7 +631,7 @@
   color: var(--accent-ink);
   display: grid;
   place-items: center;
-  box-shadow: 0 14px 40px rgba(200, 241, 105, 0.3);
+  box-shadow: 0 14px 40px rgba(91, 156, 255, 0.3);
   z-index: 70;
 }
 
@@ -695,8 +695,8 @@
 }
 
 .chat-bubble.user {
-  background: rgba(200, 241, 105, 0.14);
-  border: 1px solid rgba(200, 241, 105, 0.28);
+  background: rgba(91, 156, 255, 0.14);
+  border: 1px solid rgba(91, 156, 255, 0.28);
   color: var(--text-strong);
   justify-self: end;
   border-bottom-right-radius: 4px;
@@ -725,8 +725,8 @@
   gap: 12px;
   padding: 14px 18px;
   border-radius: var(--radius);
-  border: 1px solid rgba(200, 241, 105, 0.3);
-  background: rgba(200, 241, 105, 0.07);
+  border: 1px solid rgba(91, 156, 255, 0.3);
+  background: rgba(91, 156, 255, 0.07);
   color: var(--accent);
   font-size: 13px;
   font-weight: 600;
@@ -750,7 +750,7 @@
 
 .player-row.selected {
   border-color: var(--accent);
-  background: rgba(200, 241, 105, 0.07);
+  background: rgba(91, 156, 255, 0.07);
 }
 
 .pos-badge {
