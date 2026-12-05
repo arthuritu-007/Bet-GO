@@ -81,7 +81,9 @@ export default function Home({ user, onNavigate, notify, search }) {
   async function syncMatches() {
     try {
       const r = await api.post('/matches/sync', {})
-      notify?.(`Sincronizado: ${r.sincronizados} partidos · ${r.liquidadas} simulaciones liquidadas`)
+      if (r.aviso) notify?.(r.aviso)
+      else if (r.errores?.length) notify?.(`Sincronizado: ${r.sincronizados} partidos (sin datos de ${r.errores.join(', ')})`)
+      else notify?.(`Sincronizado: ${r.sincronizados} partidos · ${r.liquidadas} simulaciones liquidadas`)
       matches.reload()
     } catch (e) {
       notify?.(e.message)

@@ -91,7 +91,7 @@ function Workspace() {
       content = <Home user={user} search={search} onNavigate={setPage} notify={setToast} />
       break
     case 'scores':
-      content = <Scores search={search} onNavigate={setPage} notify={setToast} />
+      content = <Scores user={user} search={search} onNavigate={setPage} notify={setToast} />
       break
     case 'fantasy':
       content = <Fantasy user={user} notify={setToast} onXp={refreshUser} />

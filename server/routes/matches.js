@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import { authRequired, requireRole } from '../auth.js';
 import { syncAllLeagues, leaguesStatus, LEAGUES } from '../sports/espn.js';
+import { syncOpenLigaDB } from '../sports/openligadb.js';
 import { bumpMission } from '../xp.js';
 import {
   reqString, optString, optEnum, optInt, optNumber, queryEnum, queryText,
@@ -66,17 +67,41 @@ export default function matchesRoutes() {
   });
 
   // POST /matches/sync (editor) → {sincronizados, liquidadas}
-  router.post('/matches/sync', authRequired, requireRole('admin', 'editor'), async (req, res, next) => {
+  router.post('/matches/sync', authRequired, requireRole('admin', 'editor'), async (req, res) => {
     const db = req.app.locals.db;
+    // Cadena de proveedores: ESPN (principal) → OpenLigaDB (respaldo/adicional).
+    // Nunca se bloquea: si un proveedor falla se continúa con el siguiente y,
+    // en el peor caso, se sirven los datos ya cacheados en la base de datos.
+    const errores = [];
+    let sincronizados = 0;
+    let liquidadas = 0;
+
     try {
-      const result = await syncAllLeagues(db, { timeoutMs: 10_000 });
-      res.json({ sincronizados: result.sincronizados, liquidadas: result.liquidadas });
-    } catch (err) {
-      if (err.status === 502) {
-        return res.status(502).json({ error: 'No se pudo contactar con la API de ESPN' });
-      }
-      return next(err);
+      const espn = await syncAllLeagues(db, { timeoutMs: 8000 });
+      sincronizados += espn.sincronizados;
+      liquidadas += espn.liquidadas;
+    } catch {
+      errores.push('ESPN');
     }
+
+    try {
+      const olb = await syncOpenLigaDB(db, { timeoutMs: 8000 });
+      sincronizados += olb.sincronizados;
+    } catch {
+      errores.push('OpenLigaDB');
+    }
+
+    const cache = db.prepare('SELECT COUNT(*) AS n FROM partidos').get().n;
+    if (errores.length >= 2) {
+      return res.json({
+        sincronizados: 0,
+        liquidadas: 0,
+        cache,
+        errores,
+        aviso: 'Sin conexión con los proveedores de datos; se muestran los partidos en caché.',
+      });
+    }
+    res.json({ sincronizados, liquidadas, cache, errores });
   });
 
   // CRUD manual de partidos (editor/admin)

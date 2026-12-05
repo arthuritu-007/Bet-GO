@@ -47,17 +47,22 @@ async function request(path, { method = 'GET', body, query } = {}) {
   }
   const headers = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = `Bearer ${token}`
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 15000)
   let res
   try {
     res = await fetch(url, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: ctrl.signal,
     })
-  } catch {
-    const err = new Error('No se pudo conectar con el servidor')
+  } catch (e) {
+    const err = new Error(e?.name === 'AbortError' ? 'El servidor tardó demasiado en responder' : 'No se pudo conectar con el servidor')
     err.network = true
     throw err
+  } finally {
+    clearTimeout(timer)
   }
   if (res.status === 204) return null
   const data = await res.json().catch(() => ({}))
