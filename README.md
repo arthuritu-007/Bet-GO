@@ -1,100 +1,158 @@
 # BetGO
 
-Plataforma digital de **aprendizaje y simulación** sobre probabilidad, estadística y análisis deportivo, dirigida a personas **mayores de 18 años**.
+[![Node.js](https://img.shields.io/badge/Node.js-26-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![Tests](https://img.shields.io/badge/tests-37%20passing-2ea44f)](server/tests)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![GitHub](https://img.shields.io/badge/GitHub-Bet--GO-181717?logo=github)](https://github.com/arthuritu-007/Bet-GO)
 
-> **Aviso importante:** BetGO es un proyecto **educativo**. No contempla depósitos, retiros ni apuestas con dinero real. Todas las prácticas se realizan con **saldo virtual (BG)**. El contenido enseña conceptos matemáticos y estadísticos; no constituye asesoramiento financiero ni predicción de resultados reales.
+Plataforma educativa gamificada de **probabilidad, estadística y análisis deportivo** para mayores de 18 años. Combina rutas de aprendizaje con cuestionarios, gamificación por XP, simulaciones con saldo virtual y datos deportivos reales.
 
-## Ciclo de aprendizaje
+> **Aviso:** BetGO es una plataforma estrictamente educativa. No admite depósitos ni retiros y **no ofrece apuestas con dinero real**. El saldo virtual BG carece de valor monetario y las cuotas se usan con fines didácticos.
 
-**Aprende → Responde → Simula → Analiza → Progresa**
+---
 
-## Características principales
+## Índice
 
-- **Acceso y onboarding** — login de demostración y onboarding en dos pasos (nombre + punto de partida).
-- **Scores** — partidos destacados, partidos en vivo, agenda y lectura de cuotas con probabilidad implícita y margen.
-- **Fantasy educativo** — armado de un once virtual con presupuesto y análisis de forma.
-- **Aprendizaje** — 5 rutas progresivas (Fundamentos → Probabilidad → Estadística deportiva → Análisis → Simulación) con lecciones y cuestionarios.
-- **Simulación** — escenarios con saldo virtual BG, registro de decisiones e historial.
-- **Gamificación por XP** — niveles numéricos (Nivel 1–10) derivados del XP acumulado, rachas, misiones diarias, logros y ranking.
-- **Chatbot BetGo** — asistente contextual modular.
-- **Perfil y ajustes** — progreso, estadísticas y configuración local.
-- **Panel de administración** — métricas, usuarios, contenido, partidos, gamificación y configuración.
+1. [Características](#características)
+2. [Cuentas de acceso](#cuentas-de-acceso)
+3. [Puesta en marcha](#puesta-en-marcha)
+4. [Arquitectura](#arquitectura)
+5. [Datos deportivos](#datos-deportivos)
+6. [Gamificación](#gamificación)
+7. [Estructura del proyecto](#estructura-del-proyecto)
+8. [Estructura de ramas](#estructura-de-ramas)
+9. [Pruebas](#pruebas)
+10. [Documentación](#documentación)
+11. [Licencia](#licencia)
 
-## Sistema de niveles (XP)
+## Características
 
-| Nivel | XP requerido |
-| ----- | ------------ |
-| 1     | 0            |
-| 2     | 300          |
-| 3     | 800          |
-| 4     | 1.500        |
-| 5     | 2.500        |
-| 6     | 4.000        |
-| 7     | 6.000        |
-| 8     | 9.000        |
-| 9     | 13.000       |
-| 10    | 18.000       |
-
-Fuentes de XP: lección completada +10, acierto de quiz +5, quiz perfecto +15, misión +15, simulación +20, racha diaria +10, plantilla fantasy +12.
-
-## Requisitos técnicos
-
-- Node.js 22 o superior (probado con Node 26)
-- npm 9 o superior
-
-## Instalación y ejecución
-
-```bash
-npm install
-npm run server    # API REST + base de datos en http://127.0.0.1:3001
-npm run dev       # Frontend en http://127.0.0.1:5173
-npm test          # Pruebas automatizadas del servidor
-npm run build     # Compilación de producción
-```
+- **Acceso y roles** — autenticación real con contraseñas encriptadas y roles `admin`, `editor` y `usuario`; el menú se adapta al rol.
+- **Aprendizaje por ventanas** — 5 rutas progresivas (Fundamentos → Simulación); al seleccionar una ruta se abre su contenido, lecciones y cuestionarios en ventanas de detalle con XP inmediato.
+- **Scores con datos reales** — partidos de LaLiga, Premier League, Serie A, Bundesliga, NFL, NBA y NHL con resultados, cuotas decimales y probabilidad implícita.
+- **Simulador virtual** — prácticas con saldo BG en modo *instantánea* o *seguimiento* (se liquida con el resultado real del partido).
+- **Gamificación** — niveles por XP (Nivel 1–10), rachas, misiones diarias, logros y ranking.
+- **Fantasy educativo** — armado de un once con presupuesto y análisis de forma.
+- **Chatbot BetGo** — asistente contextual persistido.
+- **Panel de administración** — CRUD completo de usuarios, contenido, partidos, misiones y logros.
+- **Interfaz** — tema claro/oscuro, menú lateral retráctil, recorrido de bienvenida único por usuario y diseño responsive.
 
 ## Cuentas de acceso
 
-| Correo | Contraseña | Rol |
-| --- | --- | --- |
-| `admin@betgo.local` | `Admin123!` | Administrador |
-| `editor@betgo.local` | `Editor123!` | Editor de contenido |
-| `alumno@betgo.local` | `Alumno123!` | Estudiante |
+| Correo | Contraseña | Rol | Permisos |
+| --- | --- | --- | --- |
+| `admin@betgo.local` | `Admin123!` | admin | Todo + gestión de usuarios y configuración |
+| `editor@betgo.local` | `Editor123!` | editor | CRUD de contenido, partidos y gamificación |
+| `alumno@betgo.local` | `Alumno123!` | usuario | Aprendizaje, simulaciones, perfil y fantasy |
 
 También puedes crear tu propia cuenta desde la pantalla de acceso.
+
+## Puesta en marcha
+
+Requisitos: **Node.js 22+** (probado con Node 26) y npm.
+
+```bash
+npm install
+
+# Terminal 1 — API REST + base de datos
+npm run server
+
+# Terminal 2 — aplicación web
+npm run dev
+```
+
+| Servicio | URL |
+| --- | --- |
+| Aplicación | http://127.0.0.1:5173 |
+| API REST | http://127.0.0.1:3001/api |
+| Visor de base de datos | `python -m http.server 8080 --directory db-viewer` |
+
+## Arquitectura
+
+```
+Frontend (React SPA)  →  API REST (Express)  →  SQLite (db/betgo.sqlite)
+                                  ↓
+                     Servicios externos (ESPN · OpenLigaDB)
+```
+
+- **Frontend** — React 18 + Vite; componentes de ventana, tema claro/oscuro y cliente HTTP con timeout.
+- **Backend** — Node + Express + `node:sqlite`; autenticación con tokens revocables (HMAC + scrypt), autorización por rol y validación estricta de entradas.
+- **Datos** — 17 tablas relacionales (usuarios, sesiones, cursos, lecciones, preguntas, partidos, simulaciones, misiones, logros, fantasy…); el XP y los niveles se calculan siempre en el servidor.
+
+## Datos deportivos
+
+La sincronización usa una **cadena de proveedores** con caché local; la app nunca se bloquea si una fuente no responde:
+
+| Orden | Fuente | Cobertura | Clave |
+| --- | --- | --- | --- |
+| 1 | ESPN (site API) | LaLiga, Premier, Serie A, NFL, NBA, NHL | No requiere |
+| 2 | OpenLigaDB | Bundesliga (partidos y resultados) | No requiere |
+| 3 | Caché SQLite | Últimos datos descargados | — |
+
+- Sincronización con ventana de **dos meses** (mes actual + siguiente) para traer todos los partidos próximos.
+- Los partidos caducados se reclasifican automáticamente: los «en vivo» de fechas pasadas y los «programados» vencidos pasan a `finalizado`.
+- El simulador solo ofrece **partidos próximos**, nunca resultados desactualizados.
+
+## Gamificación
+
+| Fuente | XP |
+| --- | --- |
+| Lección completada | +10 |
+| Respuesta correcta de quiz | +5 |
+| Quiz perfecto | +15 extra |
+| Misión reclamada | +10 a +25 |
+| Simulación registrada | +20 |
+| Racha diaria | +10 |
+| Plantilla Fantasy | +12 |
+
+Niveles por XP acumulado: **Nivel 1** (0) · 2 (300) · 3 (800) · 4 (1.500) · 5 (2.500) · 6 (4.000) · 7 (6.000) · 8 (9.000) · 9 (13.000) · **Nivel 10** (18.000).
 
 ## Estructura del proyecto
 
 ```
 Bet-GO/
-├── BETGO_DOCUMENTACION/       # 17 documentos PDF del proyecto
-├── db/                        # Base de datos SQLite (db/betgo.sqlite)
-├── db-viewer/                 # Visor web de tablas y datos de la BD
-├── docs/                      # API.md, diagramas y criterios de evaluación
-├── server/                    # Backend Express + node:sqlite
-│   ├── routes/                # Endpoints REST por dominio
-│   ├── sports/espn.js         # Integración con datos deportivos reales (ESPN)
-│   └── tests/                 # Pruebas automatizadas (node:test)
-├── src/                       # Frontend React
-│   ├── api/                   # Cliente HTTP
-│   ├── components/            # UI compartida (ventanas, layout, tour, chatbot)
-│   ├── data/                  # Niveles XP y catálogos
-│   ├── hooks/                 # Autenticación y acceso a datos
-│   ├── pages/                 # Pantallas (inicio, scores, aprendizaje, admin…)
-│   └── styles/                # Tokens de diseño y temas claro/oscuro
-├── tools/                     # Generadores (PDFs, BD, visor)
-└── index.html
+├── BETGO_DOCUMENTACION/   # 17 PDFs del proyecto (5 carpetas)
+├── db/                    # Base de datos SQLite
+├── db-viewer/             # Visor web de tablas y datos
+├── docs/                  # Contrato API, criterios de evaluación, diagramas
+├── server/                # Backend Express + node:sqlite
+│   ├── routes/            #   Endpoints REST por dominio
+│   ├── sports/            #   ESPN, OpenLigaDB y estados de partidos
+│   └── tests/             #   37 pruebas automatizadas
+├── src/                   # Frontend React
+│   ├── api/ · components/ · data/ · hooks/ · pages/ · styles/
+└── tools/                 # Generadores (PDFs, BD, visor)
 ```
 
-## Persistencia y datos reales
+## Estructura de ramas
 
-- Los datos viven en `db/betgo.sqlite` (API REST con CRUD completo y roles).
-- Los partidos provienen de la API pública de ESPN (LaLiga, Premier, Serie A, NFL, NBA, NHL), cacheados en la base de datos. Las simulaciones pueden liquidarse con el **resultado real** del partido.
-- El progreso (XP, niveles, rachas, misiones, logros) se calcula en el servidor.
+```
+main                        ← versión estable consolidada
+└── develop                 ← integración continua
+    ├── feature/database    ← BD SQLite + visor
+    ├── feature/backend-api ← API REST, auth, roles y tests
+    ├── feature/frontend-v3 ← interfaz (ventanas, tema, tour, admin)
+    ├── fix/datos-deportivos← estados de partidos y proveedores de datos
+    └── docs/presentacion   ← README, licencia y presentación del repo
+```
 
-## Tecnologías
+Los commits siguen **Conventional Commits** (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 
-- **Frontend:** React 18 + Vite + CSS (temas claro/oscuro, ventanas de detalle, menú retráctil)
-- **Backend:** Node + Express + `node:sqlite` (sin compilación nativa)
-- **Datos deportivos:** ESPN site API (pública, sin clave)
-- **Pruebas:** `node:test` (37 pruebas)
-- **Documentación:** 17 PDFs regenerables con `tools/gen_docs.py`
+## Pruebas
+
+```bash
+npm test
+```
+
+37 pruebas automatizadas (`node --test`) sobre una base de datos temporal: autenticación, validación de entradas, motor de XP y niveles, simulaciones (liquidación instantánea y con resultado real), CRUD por rol, misiones y fantasy.
+
+## Documentación
+
+- **[docs/criterios-evaluacion.md](docs/criterios-evaluacion.md)** — trazabilidad de los criterios de evaluación con sus evidencias.
+- **[docs/API.md](docs/API.md)** — contrato completo de la API REST.
+- **BETGO_DOCUMENTACION/** — 17 PDFs (análisis, arquitectura, desarrollo, manuales y documentación educativa), regenerables con `python tools/gen_docs.py`.
+
+## Licencia
+
+Distribuido bajo la licencia [MIT](LICENSE).
