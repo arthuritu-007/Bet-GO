@@ -11,6 +11,7 @@ const LEAGUE_FILTERS = [
   { id: 'LaLiga', label: 'LaLiga' },
   { id: 'Premier League', label: 'Premier' },
   { id: 'Serie A', label: 'Serie A' },
+  { id: 'Bundesliga', label: 'Bundesliga' },
   { id: 'NFL', label: 'NFL' },
   { id: 'NBA', label: 'NBA' },
   { id: 'NHL', label: 'NHL' },
@@ -29,8 +30,12 @@ export default function Scores({ search, onNavigate, notify, user }) {
     return okLeague && okQuery
   })
   const live = filtered.filter((m) => m.estado === 'en_vivo')
-  const upcoming = filtered.filter((m) => m.estado === 'programado')
-  const finished = filtered.filter((m) => m.estado === 'finalizado')
+  const upcoming = filtered
+    .filter((m) => m.estado === 'programado')
+    .sort((a, b) => new Date(a.fecha || 0) - new Date(b.fecha || 0))
+  const finished = filtered
+    .filter((m) => m.estado === 'finalizado')
+    .sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0))
 
   async function sync() {
     try {

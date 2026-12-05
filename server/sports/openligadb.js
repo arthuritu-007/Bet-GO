@@ -24,7 +24,13 @@ function mapMatch(m) {
     results[results.length - 1] ||
     null
   const finished = !!m.matchIsFinished
-  const fecha = m.matchDateTime ? String(m.matchDateTime).replace('T', ' ').slice(0, 16) : null
+  // OpenLigaDB da hora de Europa Central (CET, +01:00 en invierno); se guarda
+  // en UTC ISO para comparar con el resto de fuentes de forma consistente.
+  let fecha = null
+  if (m.matchDateTime) {
+    const d = new Date(`${String(m.matchDateTime).slice(0, 19)}+01:00`)
+    if (!Number.isNaN(d.getTime())) fecha = d.toISOString()
+  }
   const home = m.team1 || {}
   const away = m.team2 || {}
   return {

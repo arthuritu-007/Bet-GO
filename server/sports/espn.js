@@ -183,22 +183,48 @@ function upsertPartido(db, row) {
 }
 
 /**
+ * Meses a sincronizar (por defecto el actual y el siguiente) en formato ESPN YYYYMM.
+ * El endpoint scoreboard acepta un solo periodo por petición.
+ */
+export function monthWindow(months = 2, from = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const out = [];
+  for (let i = 0; i < months; i++) {
+    const d = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + i, 1));
+    out.push(`${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}`);
+  }
+  return out;
+}
+
+/**
  * Sincroniza las 6 ligas desde ESPN e inserta/actualiza partidos por `id_externo`.
+ * Descarga el mes actual y el siguiente para incluir los partidos próximos.
  * Después liquida simulaciones pendientes con el resultado real.
  * Devuelve { sincronizados, liquidadas, errores }.
  */
 export async function syncAllLeagues(db, { fetchImpl = fetch, timeoutMs = 10_000, dates } = {}) {
+  const periodos = Array.isArray(dates) ? dates : dates ? [dates] : monthWindow();
   let sincronizados = 0;
   const errores = [];
   let ok = 0;
 
   for (const liga of LEAGUES) {
     try {
-      const events = await fetchLeagueEvents(liga.slug, liga.nombre, { fetchImpl, timeoutMs, dates });
-      for (const row of events) {
-        upsertPartido(db, row);
-        sincronizados += 1;
+      let alguna = false;
+      for (const periodo of periodos) {
+        try {
+          const events = await fetchLeagueEvents(liga.slug, liga.nombre, { fetchImpl, timeoutMs, dates: periodo });
+          for (const row of events) {
+            upsertPartido(db, row);
+            sincronizados += 1;
+          }
+          alguna = true;
+        } catch (err) {
+          // Un mes sin datos no descarta el resto de periodos.
+          if (!alguna && periodos.length === 1) throw err;
+        }
       }
+      if (!alguna) throw new Error(`sin datos de ${liga.slug}`);
       ok += 1;
       db.prepare('INSERT INTO configuracion (clave, valor) VALUES (?,?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor').run(
         `sync:${liga.slug}`,

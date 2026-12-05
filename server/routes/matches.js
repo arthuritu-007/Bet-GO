@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { authRequired, requireRole } from '../auth.js';
 import { syncAllLeagues, leaguesStatus, LEAGUES } from '../sports/espn.js';
 import { syncOpenLigaDB } from '../sports/openligadb.js';
+import { refreshMatchStates } from '../sports/states.js';
 import { bumpMission } from '../xp.js';
 import {
   reqString, optString, optEnum, optInt, optNumber, queryEnum, queryText,
@@ -38,6 +39,9 @@ export default function matchesRoutes() {
   // GET /matches?estado=&liga=&q=
   router.get('/matches', authRequired, (req, res) => {
     const db = req.app.locals.db;
+    // Reclasifica partidos caducados antes de responder: los "en vivo" de fechas
+    // pasadas y los "programados" vencidos se marcan como finalizados.
+    refreshMatchStates(db);
     const estado = queryEnum(req.query.estado, 'estado', ['programado', 'en_vivo', 'finalizado']);
     const liga = queryText(req.query.liga, 'liga', { max: 60 });
     const q = queryText(req.query.q, 'q', { max: 120 });
@@ -92,6 +96,7 @@ export default function matchesRoutes() {
     }
 
     const cache = db.prepare('SELECT COUNT(*) AS n FROM partidos').get().n;
+    const estados = refreshMatchStates(db);
     if (errores.length >= 2) {
       return res.json({
         sincronizados: 0,
@@ -101,7 +106,7 @@ export default function matchesRoutes() {
         aviso: 'Sin conexión con los proveedores de datos; se muestran los partidos en caché.',
       });
     }
-    res.json({ sincronizados, liquidadas, cache, errores });
+    res.json({ sincronizados, liquidadas, cache, errores, estadosActualizados: estados.actualizados });
   });
 
   // CRUD manual de partidos (editor/admin)

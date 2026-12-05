@@ -48,10 +48,18 @@ export async function startTestServer() {
   };
 }
 
-export function espnEvent({ id, state = 'post', name = 'STATUS_FINAL', home = 'Real Madrid', away = 'Barcelona', hs = '2', as = '1' } = {}) {
+export function espnEvent({ id, state = 'post', name = 'STATUS_FINAL', home = 'Real Madrid', away = 'Barcelona', hs = '2', as = '1', date } = {}) {
+  // Fecha coherente con el estado: los programados deben estar en el futuro,
+  // los finalizados en el pasado (la lógica de estados reclasifica los caducados).
+  const auto =
+    state === 'pre'
+      ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+      : state === 'in'
+        ? new Date(Date.now() - 30 * 60 * 1000).toISOString()
+        : new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
   return {
     id,
-    date: '2026-04-12T20:00:00Z',
+    date: date || auto,
     status: { type: { state, name } },
     competitions: [
       {

@@ -19,16 +19,22 @@ export default function Simulation({ user, notify, onXp }) {
   const [historyOpen, setHistoryOpen] = useState(false)
 
   const all = Array.isArray(matches.data) ? matches.data : matches.data?.items || []
-  const pool = all.filter((m) => m.cuota_local && m.estado !== 'finalizado')
+  // Solo partidos próximos: excluye finalizados, en vivo y programados caducados.
+  const now = Date.now()
+  const pool = all.filter((m) => {
+    if (m.estado === 'finalizado' || m.estado === 'en_vivo') return false
+    const d = m.fecha ? new Date(m.fecha) : null
+    return !d || Number.isNaN(d.getTime()) || d.getTime() > now - 15 * 60000
+  })
   const match = pool.find((m) => m.id === matchId) || pool[0] || null
 
   const odd = match
     ? pick === 'local'
-      ? Number(match.cuota_local)
+      ? Number(match.cuota_local) || 2
       : pick === 'empate'
-        ? Number(match.cuota_empate)
+        ? Number(match.cuota_empate) || 2
         : pick === 'visitante'
-          ? Number(match.cuota_visit)
+          ? Number(match.cuota_visit) || 2
           : null
     : null
   const prob = odd ? probabilityFromOdd(odd) : 0
@@ -136,15 +142,18 @@ export default function Simulation({ user, notify, onXp }) {
                   ['local', `Victoria ${match.equipo_local}`, match.cuota_local],
                   ['empate', 'Empate', match.cuota_empate],
                   ['visitante', `Victoria ${match.equipo_visit}`, match.cuota_visit],
-                ].map(([id, label, odd]) =>
-                  odd ? (
+                ].map(([id, label, rawOdd]) => {
+                  const odd = rawOdd ? Number(rawOdd) : 2
+                  return (
                     <button key={id} type="button" className={pick === id ? 'selected' : ''} onClick={() => setPick(id)}>
                       {label}
-                      <div style={{ marginTop: 6, color: 'var(--accent)', fontWeight: 800 }}>{Number(odd).toFixed(2)}</div>
-                      <div className="muted small">{probabilityFromOdd(Number(odd))}% implícita</div>
+                      <div style={{ marginTop: 6, color: 'var(--accent)', fontWeight: 800 }}>{odd.toFixed(2)}</div>
+                      <div className="muted small">
+                        {rawOdd ? `${probabilityFromOdd(odd)}% implícita` : 'cuota estimada'}
+                      </div>
                     </button>
-                  ) : null,
-                )}
+                  )
+                })}
               </div>
             ) : (
               <p className="muted small">Selecciona primero un partido con cuotas publicadas.</p>
