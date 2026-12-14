@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Newspaper, RefreshCw, Loader2, Swords, Clock, Radio } from 'lucide-react'
+import { Newspaper, RefreshCw, Loader2, Swords } from 'lucide-react'
 import { useApi } from '../hooks/useAuth.jsx'
 import { api, xpLabel } from '../api/client.js'
 import { probabilityFromOdd, impliedMargin } from '../utils/format.js'
@@ -49,11 +49,19 @@ export default function Scores({ search, onNavigate, notify, user }) {
     }
   }
 
+  function TeamLogo({ src, name }) {
+    if (src) {
+      return <img className="match-logo" src={src} alt={name || ''} loading="lazy" />
+    }
+    return <span className="match-logo match-logo-fallback">{(name || '?').trim().charAt(0).toUpperCase()}</span>
+  }
+
   function MatchRow({ m }) {
     return (
       <button type="button" className="lesson-row" onClick={() => setSelected(m)}>
-        <span className={`lesson-check ${m.estado === 'finalizado' ? 'done' : ''}`} style={{ width: 40, borderRadius: 10 }}>
-          {m.estado === 'en_vivo' ? <Radio size={15} /> : m.estado === 'finalizado' ? '✓' : <Clock size={15} />}
+        <span className="match-logos">
+          <TeamLogo src={m.logo_local} name={m.equipo_local} />
+          <TeamLogo src={m.logo_visit} name={m.equipo_visit} />
         </span>
         <span className="meta">
           <strong>
@@ -63,6 +71,7 @@ export default function Scores({ search, onNavigate, notify, user }) {
             {m.liga} ·{' '}
             {m.fecha ? new Date(m.fecha).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Por confirmar'}
             {m.estado === 'finalizado' ? ` · ${m.marcador_local}-${m.marcador_visit}` : ''}
+            {m.estado === 'en_vivo' ? ' · EN VIVO' : ''}
           </small>
         </span>
         {m.cuota_local ? <Tag tone="lime">{Number(m.cuota_local).toFixed(2)}</Tag> : <Tag>—</Tag>}

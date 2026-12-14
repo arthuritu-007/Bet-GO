@@ -778,3 +778,37 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============ Escudos de equipos en listas de partidos ============ */
+.match-logos {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.match-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: var(--panel-2);
+  border: 1px solid var(--line-soft);
+  padding: 2px;
+}
+
+.match-logo-fallback {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-head);
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .match-logo {
+    width: 26px;
+    height: 26px;
+  }
+}
