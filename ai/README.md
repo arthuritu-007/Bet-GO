@@ -16,8 +16,8 @@ backend Express actúa como pasarela autenticada (`/api/ai/*`). **No** modifica
 
 ```
 ai/
-├── app.py                 # FastAPI: /health, /ml/analyze-scenario, /ml/predict,
-│                          #          /assistant, /recommendations
+├── app.py                 # FastAPI: /health, /ai/status, /ml/analyze-scenario,
+│                          #          /ml/predict, /assistant, /recommendations
 ├── config.py              # variables de entorno
 ├── start.ps1              # arranque del servicio
 ├── requirements.txt
@@ -30,6 +30,7 @@ ai/
 │   └── models/            # modelo_resultados.joblib + metadatos + reporte
 ├── assistant/
 │   ├── retriever.py       # BM25-lite sobre lecciones/cursos/preguntas (BD real)
+│   ├── conversacion.py    # capa conversacional local (NO es un LLM)
 │   ├── llm.py             # cliente httpx compatible OpenAI (opcional)
 │   └── prompts.py         # guardrails educativos
 ├── recommender/
@@ -38,7 +39,9 @@ ai/
 │   ├── dataset_partidos.csv
 │   ├── dataset_cuotas.csv
 │   ├── dataset_ejercicios.csv
+│   ├── dataset_conversacion.csv
 │   ├── diccionario_datos.md
+│   ├── diccionario_conversacion.md
 │   └── knowledge.md       # apuntes de apoyo al retriever
 └── tests/                 # pytest
 ```
@@ -87,6 +90,45 @@ Crea en `ai/data/`:
 
 La validación de tipos, dominios y unicidad aborta la generación si falla.
 
+## Dataset de conversación orgánica
+
+`ai/data/dataset_conversacion.csv` (UTF-8) alimenta la capa local
+`assistant/conversacion.py`. **No es un LLM**: detecta intents conversacionales
+y elige una variante de respuesta del dataset. El `proveedor` resultante es
+`"conversacion_local"`.
+
+| Columna | Descripción |
+| --- | --- |
+| `intent` | Intención conversacional |
+| `ejemplo_usuario` | Mensaje de usuario representativo (con y sin tildes) |
+| `variante_respuesta` | Respuesta orgánica en español cercano-profesional |
+| `tono` | `cercano` / `profesional` / `entusiasta` / `honesto` |
+
+Intents cubiertos:
+
+| intent | Ejemplos típicos |
+| --- | --- |
+| `saludo` | hola, buenas, qué tal, holaaa, hey |
+| `despedida` | adiós, nos vemos, hasta luego, chao |
+| `agradecimiento` | gracias, muchas gracias, thx |
+| `animo` | ánimo, vamos a por ello, tengo ganas de aprender |
+| `capacidades` | qué puedes hacer, para qué sirves, ayuda |
+| `identidad` | quién eres, cómo te llamas |
+| `estado_animo` | cómo estás, qué tal estás |
+| `broma` | cuéntame un chiste, hazme reír |
+| `fuera_de_tema` | dime el clima, cuéntame las noticias |
+
+Detección: normalización (minúsculas, sin tildes, sin signos) + ejemplos del
+dataset + patrones con prioridad (`gracias` gana sobre ambigüedades;
+`hola que tal` → `saludo`). Solo frases cortas típicas; las preguntas de
+contenido van al flujo educativo del retriever.
+
+Rotación de variantes: `conversacion.responder(mensaje, seed=None)`. Con `seed`
+es determinista (hash de mensaje+seed); sin `seed` rota por intent para que dos
+saludos seguidos no den siempre la misma fórmula.
+
+Detalle en [`data/diccionario_conversacion.md`](data/diccionario_conversacion.md).
+
 ## Entrenar
 
 ```powershell
@@ -127,6 +169,43 @@ curl http://127.0.0.1:8001/health -H "X-AI-Service-Token: betgo-ai-dev-token"
 ### GET `/health`
 
 Estado del servicio y del modelo.
+
+### GET `/ai/status`
+
+Estado completo del módulo para el frontend. Métricas leídas de
+`ml/models/metadatos.json` (nunca inventadas). Ejemplo:
+
+```json
+{
+  "status": "ok",
+  "model_loaded": true,
+  "model_version": "1.0.0",
+  "dataset_version": "1.0.0",
+  "llm_provider": "recuperacion_local",
+  "ganador": "logistic_regression",
+  "metricas": {
+    "accuracy": 0.4875,
+    "f1_macro": 0.4775,
+    "roc_auc_ovr_macro": 0.6701,
+    "log_loss": 1.0122,
+    "precision_macro": 0.48,
+    "recall_macro": 0.48
+  },
+  "comparativa_modelos": [
+    {"modelo": "logistic_regression", "f1_macro": 0.4775, "accuracy": 0.4875,
+     "roc_auc_ovr_macro": 0.6701, "cv_f1_macro_mean": 0.4799}
+  ],
+  "datasets": [
+    {"archivo": "dataset_partidos.csv", "filas": 6000, "columnas": 15, "fuente": "sintetico"}
+  ],
+  "conversacion": {"intents": 9, "ejemplos": 47, "variantes": 34},
+  "entrenamiento": {"fecha": "...", "features": ["..."], "clases": {}},
+  "advertencia": "Estimación educativa; no garantiza resultados ni constituye asesoramiento financiero."
+}
+```
+
+Campos faltantes → `null` (nunca datos inventados). `datasets` cuenta filas y
+columnas de los `.csv` de `ai/data/`.
 
 ### POST `/ml/analyze-scenario`
 
@@ -187,9 +266,20 @@ predicción que analyze-scenario.
 {"respuesta": "...", "fuentes": [{"tipo": "leccion", "id": 4, "titulo": "Probabilidad implícita"}], "proveedor": "recuperacion_local"}
 ```
 
-Arquitectura: retriever sobre la BD real → si hay `AI_LLM_API_KEY`, llamada HTTP
-real al proveedor; si no, respuesta **exclusivamente** con el material recuperado
-y fuentes citadas. Nunca se finge un LLM.
+Flujo:
+
+1. **Intents conversacionales** (saludo, despedida, agradecimiento, capacidades…)
+   → `assistant/conversacion.py` responde con variantes del dataset
+   (`proveedor: "conversacion_local"`, `fuentes: []`). Si hay `AI_LLM_API_KEY`,
+   el intent puede ir al LLM (`proveedor: "llm"`).
+2. **Preguntas de contenido** → retriever sobre la BD real; si hay clave LLM,
+   llamada HTTP real al proveedor; si no, respuesta **exclusivamente** con el
+   material recuperado (`proveedor: "recuperacion_local"`).
+3. Si el retriever no encuentra material → conducta honesta «no está en el
+   material» (sin inventar lecciones).
+
+`proveedor` ∈ `"llm" | "recuperacion_local" | "conversacion_local"`. Nunca se
+finge un LLM.
 
 ### POST `/recommendations`
 
@@ -217,9 +307,19 @@ $H = @{"X-AI-Service-Token" = $T}
 
 curl.exe -s http://127.0.0.1:8001/health -H "X-AI-Service-Token: $T"
 
+curl.exe -s http://127.0.0.1:8001/ai/status -H "X-AI-Service-Token: $T"
+
 curl.exe -s -X POST http://127.0.0.1:8001/ml/analyze-scenario `
   -H "X-AI-Service-Token: $T" -H "Content-Type: application/json" `
   -d '{\"partido_id\":null,\"equipo_local\":\"Arsenal\",\"equipo_visitante\":\"Chelsea\",\"liga\":\"Premier League\",\"features\":{\"es_local_bin\":1,\"forma_puntos_5\":8,\"prom_goles_favor\":2,\"prom_goles_contra\":0.8,\"prom_tiros_puerta\":16,\"prom_posesion_pct\":58,\"dias_descanso\":6,\"racha_sin_ganar\":0,\"rating_elo\":1750,\"liga\":\"Premier League\"},\"cuota_local\":1.8,\"cuota_empate\":3.6,\"cuota_visitante\":4.2,\"resultado_elegido\":\"local\",\"stake\":50}'
+
+curl.exe -s -X POST http://127.0.0.1:8001/assistant `
+  -H "X-AI-Service-Token: $T" -H "Content-Type: application/json" `
+  -d '{\"mensaje\":\"hola\"}'
+
+curl.exe -s -X POST http://127.0.0.1:8001/assistant `
+  -H "X-AI-Service-Token: $T" -H "Content-Type: application/json" `
+  -d '{\"mensaje\":\"qué puedes hacer\"}'
 
 curl.exe -s -X POST http://127.0.0.1:8001/assistant `
   -H "X-AI-Service-Token: $T" -H "Content-Type: application/json" `
@@ -237,7 +337,8 @@ ai\.venv\Scripts\python.exe -m pytest ai/tests -q
 ```
 
 Cubren: auth 401, generación de datasets, pipeline de preparación/entrenamiento,
-inferencia, analyze-scenario, asistente (incl. mock de proveedor) y recomendaciones.
+inferencia, analyze-scenario, asistente (incl. mock de proveedor y capa
+conversacional), `/ai/status` y recomendaciones.
 
 ## Contrato con Express (referencia)
 
@@ -249,6 +350,7 @@ Express expone `/api/ai/*` y reenvía a este servicio con `X-AI-Service-Token`:
 | `POST /api/ai/assistant` | `POST /assistant` |
 | `POST /api/ai/recommendations` | `POST /recommendations` |
 | `GET /api/ai/health` | `GET /health` |
+| `GET /api/ai/status` | `GET /ai/status` |
 | `POST /api/ai/predict` | `POST /ml/predict` |
 
 La autenticación de usuarios y la validación de permisos se mantienen en Express.

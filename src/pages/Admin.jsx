@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Plus, Pencil, Trash2, Loader2, RefreshCw, ShieldCheck, Users, GraduationCap, Swords, Target, Award, BarChart3 } from 'lucide-react'
+import { Plus, Pencil, Trash2, Loader2, RefreshCw, ShieldCheck, Users, GraduationCap, Swords, Target, Award, BarChart3, Sparkles } from 'lucide-react'
 import { api } from '../api/client.js'
 import { useApi } from '../hooks/useAuth.jsx'
 import { xpLabel } from '../api/client.js'
 import { PageHeader, Card, Button, Tag, StatCard, EmptyState } from '../components/ui.jsx'
 import Ventana from '../components/Ventana.jsx'
+import AiLab from '../components/AiLab.jsx'
 
 /* ---------- Panel CRUD genérico (ventana de edición) ---------- */
 
@@ -175,6 +176,7 @@ function CrudPanel({ title, hint, endpoint, columns, fields, rows, reload, canCr
 
 const TABS = [
   { id: 'overview', label: 'Resumen', icon: BarChart3 },
+  { id: 'ai', label: 'IA', icon: Sparkles },
   { id: 'users', label: 'Usuarios', icon: Users },
   { id: 'content', label: 'Contenido', icon: GraduationCap },
   { id: 'matches', label: 'Partidos', icon: Swords },
@@ -468,6 +470,8 @@ export default function Admin({ user, notify }) {
           />
         </>
       ) : null}
+
+      {tab === 'ai' ? <AiLab notify={notify} /> : null}
 
       {tab === 'game' ? (
         <>

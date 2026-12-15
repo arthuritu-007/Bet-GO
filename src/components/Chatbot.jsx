@@ -106,7 +106,7 @@ export default function Chatbot() {
                 {m.text}
                 {m.from === 'bot' && (m.fuentes?.length || m.proveedor) ? (
                   <div className="muted" style={{ marginTop: 8, fontSize: 10.5, lineHeight: 1.5 }}>
-                    {m.proveedor === 'llm' ? 'Asistente IA · con fuentes' : m.proveedor === 'recuperacion_local' ? 'Asistente · contenido del curso' : m.proveedor === 'reglas' ? 'Respaldo de reglas' : null}
+                    {m.proveedor === 'llm' ? 'Asistente IA · con fuentes' : m.proveedor === 'recuperacion_local' ? 'Asistente · contenido del curso' : m.proveedor === 'conversacion_local' ? 'Asistente · conversación' : m.proveedor === 'reglas' ? 'Respaldo de reglas' : null}
                     {m.fuentes?.length ? (
                       <div>
                         Fuentes: {m.fuentes.map((f) => f.titulo).filter(Boolean).join(' · ')}

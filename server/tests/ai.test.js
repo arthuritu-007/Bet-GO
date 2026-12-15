@@ -55,6 +55,20 @@ const MOCK = {
     advertencia: 'Estimación educativa; no garantiza resultados.',
     modelo_version: 'test-1',
   },
+  status: {
+    status: 'ok',
+    model_loaded: true,
+    model_version: 'test-1',
+    dataset_version: 'test',
+    llm_provider: 'recuperacion_local',
+    ganador: 'logistic_regression',
+    metricas: { accuracy: 0.4875, f1_macro: 0.4775, roc_auc_ovr_macro: 0.6701, log_loss: 1.0122, precision_macro: 0.48, recall_macro: 0.48 },
+    comparativa_modelos: [{ modelo: 'logistic_regression', f1_macro: 0.4775, accuracy: 0.4875, roc_auc_ovr_macro: 0.6701, cv_f1_macro_mean: 0.4799 }],
+    datasets: [{ archivo: 'dataset_partidos.csv', filas: 6000, columnas: 15, fuente: 'sintetico' }],
+    conversacion: { intents: 9, ejemplos: 40, variantes: 30 },
+    entrenamiento: { fecha: '2026-12-15T00:00:00Z', features: ['rating_elo'], clases: { local: 0.34 } },
+    advertencia: 'Uso educativo.',
+  },
 };
 
 before(async () => {
@@ -72,6 +86,7 @@ before(async () => {
       };
       res.setHeader('Content-Type', 'application/json');
       if (req.url === '/health') return res.end(JSON.stringify(MOCK.health));
+      if (req.url === '/ai/status') return res.end(JSON.stringify(MOCK.status));
       if (req.url === '/ml/analyze-scenario') return res.end(JSON.stringify(MOCK.analyze));
       if (req.url === '/assistant') return res.end(JSON.stringify(MOCK.assistant));
       if (req.url === '/recommendations') return res.end(JSON.stringify(MOCK.recommendations));
@@ -214,4 +229,35 @@ test('ai: sin servicio de IA responde 503', async () => {
   } finally {
     process.env.AI_SERVICE_URL = mockUrl;
   }
+});
+
+test('ai: status exige rol de gesti�n (403 para usuario normal)', async () => {
+  const { token } = await nuevoUsuario();
+  const r = await ctx.req('/ai/status', { token });
+  assert.equal(r.status, 403);
+});
+
+test('ai: status devuelve modelo, metricas y uso de la plataforma', async () => {
+  const { token } = await nuevoEditor();
+  const r = await ctx.req('/ai/status', { token });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.model_loaded, true);
+  assert.ok(Number.isFinite(r.data.metricas?.f1_macro));
+  assert.ok(Array.isArray(r.data.datasets));
+  assert.ok(Number.isInteger(r.data.uso?.interacciones_chat));
+  assert.ok(Number.isInteger(r.data.uso?.partidos_cache));
+});
+
+test('ai: recommendations acepta usuario_id para administradores', async () => {
+  const { token: editorToken } = await nuevoEditor();
+  const target = await nuevoUsuario();
+  const r = await ctx.req(`/ai/recommendations?usuario_id=${target.id}`, { token: editorToken });
+  assert.equal(r.status, 200);
+  assert.equal(lastRequest.body.usuario_id, target.id);
+
+  // Un usuario normal no puede analizar a otros: se usa su propio id.
+  const { token: userToken, id: ownId } = await nuevoUsuario();
+  const r2 = await ctx.req(`/ai/recommendations?usuario_id=${target.id}`, { token: userToken });
+  assert.equal(r2.status, 200);
+  assert.equal(lastRequest.body.usuario_id, ownId);
 });
