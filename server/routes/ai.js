@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { authRequired, requireRole } from '../auth.js';
 import {
-  HttpError, reqString, optInt, optNumber, optEnum, reqEnum,
+  HttpError, reqString, optInt, optNumber, optEnum, reqEnum, queryInt,
 } from '../validate.js';
 
 const AI_URL = () => (process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001').replace(/\/$/, '');
@@ -67,6 +67,28 @@ export default function aiRoutes() {
   router.get('/ai/health', authRequired, async (req, res, next) => {
     try {
       const data = await callAi('/health', { method: 'GET' });
+      res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // GET /ai/status — diagnóstico completo del módulo (panel de administración):
+  // modelo, métricas reales, datasets y uso real de la plataforma.
+  router.get('/ai/status', authRequired, requireRole('admin', 'editor'), async (req, res, next) => {
+    try {
+      const data = await callAi('/ai/status', { method: 'GET' });
+      const db = req.app.locals.db;
+      const count = (sql) => db.prepare(sql).get().n;
+      data.uso = {
+        interacciones_chat: count('SELECT COUNT(*) AS n FROM chatbot_sesiones'),
+        usuarios: count("SELECT COUNT(*) AS n FROM usuarios WHERE estado = 'activo'"),
+        lecciones: count('SELECT COUNT(*) AS n FROM lecciones'),
+        preguntas: count('SELECT COUNT(*) AS n FROM preguntas'),
+        partidos_cache: count('SELECT COUNT(*) AS n FROM partidos'),
+        simulaciones: count('SELECT COUNT(*) AS n FROM simulaciones'),
+        respuestas_quiz: count('SELECT COUNT(*) AS n FROM respuestas_usuario'),
+      };
       res.json(data);
     } catch (err) {
       next(err);
@@ -148,11 +170,15 @@ export default function aiRoutes() {
     }
   });
 
-  // GET /ai/recommendations — recomendaciones sobre el progreso real del usuario
+  // GET /ai/recommendations — recomendaciones sobre el progreso real del usuario.
+  // Con ?usuario_id= (solo admin/editor) se analiza a otro usuario; si no, al propio.
   router.get('/ai/recommendations', authRequired, async (req, res, next) => {
     try {
+      const requested = queryInt(req.query.usuario_id, 'usuario_id', { min: 1 })
+      const isManager = req.user.rol === 'admin' || req.user.rol === 'editor'
+      const usuarioId = requested && isManager ? requested : req.user.id
       const data = await callAi('/recommendations', {
-        body: { usuario_id: req.user.id },
+        body: { usuario_id: usuarioId },
       });
       res.json(data);
     } catch (err) {

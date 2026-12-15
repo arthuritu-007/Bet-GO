@@ -155,3 +155,13 @@ Pasarela autenticada del backend hacia el servicio de IA (i/, FastAPI en http:/
 - El asistente usa el contenido real de lecciones; sin clave de proveedor de lenguaje responde con recuperación de contenido declarando proveedor: "recuperacion_local" (sin simular IA).
 - El modelo se entrena por fuera (python -m ml.train) y se carga al arrancar el servicio; no se entrena por solicitud. Las métricas publicadas en i/ml/models/metadatos.json son las reales del entrenamiento.
 - Datos de entrenamiento sintéticos, identificados como uente: "sintetico" en i/data/.
+
+### Ampliación del módulo (conversación y diagnóstico)
+
+| Método | Ruta | Rol | Descripción |
+| --- | --- | --- | --- |
+| GET | /ai/status | admin / editor | Diagnóstico completo: estado del modelo, métricas reales del entrenamiento, comparación de algoritmos, datasets (filas/columnas/fuente), estadísticas del dataset de conversación y **uso real** de la plataforma (interacciones de chat, usuarios, lecciones, partidos, simulaciones). |
+| GET | /ai/recommendations?usuario_id= | admin / editor (opcional) | Con usuario_id se analiza el progreso de ese usuario; los usuarios normales solo pueden consultarse a sí mismos. |
+
+- El asistente amplía su cobertura conversacional (saludos, despedidas, agradecimientos, ánimos, capacidades, identidad, fuera de tema) con un **dataset de conversación** (i/data/dataset_conversacion.csv) de variantes naturales. El campo proveedor puede ser \"llm\", \"recuperacion_local\" (contenido del curso) o \"conversacion_local\" (capa conversacional honesta, nunca un LLM simulado).
+- El laboratorio de pruebas del módulo vive en **Administración ? IA** (estado, métricas, datasets, consola de pruebas del asistente, análisis de escenarios y recomendaciones).

@@ -54,6 +54,7 @@ EVAL_REPORT_PATH: Path = MODELS_DIR / "reporte_evaluacion.json"
 DATASET_PARTIDOS: Path = DATA_DIR / "dataset_partidos.csv"
 DATASET_CUOTAS: Path = DATA_DIR / "dataset_cuotas.csv"
 DATASET_EJERCICIOS: Path = DATA_DIR / "dataset_ejercicios.csv"
+DATASET_CONVERSACION: Path = DATA_DIR / "dataset_conversacion.csv"
 DICCIONARIO_PATH: Path = DATA_DIR / "diccionario_datos.md"
 KNOWLEDGE_PATH: Path = DATA_DIR / "knowledge.md"
 

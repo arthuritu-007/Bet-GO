@@ -5,8 +5,11 @@ Todas las rutas exigen la cabecera X-AI-Service-Token.
 
 from __future__ import annotations
 
+import csv
+import json
 import sys
 import traceback
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
@@ -28,6 +31,7 @@ from config import (  # noqa: E402
     llm_configured,
 )
 from ml import predict as mlpredict  # noqa: E402
+from assistant import conversacion as conversacion_mod  # noqa: E402
 from assistant.retriever import (  # noqa: E402
     Retriever,
     fragments_as_context,
@@ -216,6 +220,144 @@ def _features_from_db(partido_id: int) -> dict[str, Any] | None:
 
 
 # ---------------------------------------------------------------------------
+# Helpers de estado (/ai/status)
+# ---------------------------------------------------------------------------
+@lru_cache(maxsize=8)
+def _load_json_cached(path_str: str) -> dict:
+    p = Path(path_str)
+    if not p.is_file():
+        return {}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _metadatos() -> dict:
+    """Lee metadatos del modelo (nunca inventa: si falta, devuelve {})."""
+    import config as cfg
+
+    return _load_json_cached(str(cfg.METADATA_PATH))
+
+
+def _dataset_fuente(nombre: str) -> str | None:
+    known = {
+        "dataset_partidos.csv": "sintetico",
+        "dataset_cuotas.csv": "sintetico",
+        "dataset_partidos_preparado.csv": "sintetico",
+        "dataset_ejercicios.csv": "bd",
+        "dataset_conversacion.csv": "manual",
+    }
+    return known.get(nombre)
+
+
+@lru_cache(maxsize=2)
+def _datasets_info_cached(data_dir_str: str) -> list[dict]:
+    """Filas/columnas reales de los .csv en data/. Sin inventar."""
+    data_dir = Path(data_dir_str)
+    out: list[dict] = []
+    if not data_dir.is_dir():
+        return out
+    for path in sorted(data_dir.glob("*.csv")):
+        filas = None
+        columnas = None
+        try:
+            with path.open("r", encoding="utf-8", newline="") as fh:
+                reader = csv.reader(fh)
+                header = next(reader, None)
+                if header is not None:
+                    columnas = len(header)
+                    filas = sum(1 for _ in reader)
+        except Exception:
+            filas = None
+            columnas = None
+        out.append(
+            {
+                "archivo": path.name,
+                "filas": filas,
+                "columnas": columnas,
+                "fuente": _dataset_fuente(path.name),
+            }
+        )
+    return out
+
+
+def _build_status() -> dict:
+    import config as cfg
+
+    meta = _metadatos()
+    seleccion = meta.get("seleccion") or {}
+    ganador = seleccion.get("ganador")
+    metricas_sel = meta.get("metricas_seleccionado") or {}
+    test_m = metricas_sel.get("test") or {}
+
+    def _num(v):
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return float(v)
+        return None
+
+    metricas = {
+        "accuracy": _num(test_m.get("accuracy")),
+        "f1_macro": _num(test_m.get("f1_macro")),
+        "roc_auc_ovr_macro": _num(test_m.get("roc_auc_ovr_macro")),
+        "log_loss": _num(test_m.get("log_loss")),
+        "precision_macro": _num(test_m.get("precision_macro")),
+        "recall_macro": _num(test_m.get("recall_macro")),
+    }
+
+    comparativa: list[dict] = []
+    por_modelo = meta.get("metricas_por_modelo") or {}
+    for nombre, info in por_modelo.items():
+        if not isinstance(info, dict):
+            continue
+        t = info.get("test") or {}
+        comparativa.append(
+            {
+                "modelo": nombre,
+                "f1_macro": _num(t.get("f1_macro")),
+                "accuracy": _num(t.get("accuracy")),
+                "roc_auc_ovr_macro": _num(t.get("roc_auc_ovr_macro")),
+                "cv_f1_macro_mean": _num(info.get("cv_f1_macro_mean")),
+            }
+        )
+
+    datasets = _datasets_info_cached(str(cfg.DATA_DIR))
+    conv_stats = conversacion_mod.estadisticas()
+
+    clases = meta.get("conteo_clases")
+    if not isinstance(clases, dict):
+        clases = meta.get("distribucion_clases")
+    if not isinstance(clases, dict):
+        clases = None
+
+    entrenamiento = {
+        "fecha": meta.get("fecha_entrenamiento"),
+        "features": meta.get("features"),
+        "clases": clases,
+    }
+
+    return {
+        "status": "ok",
+        "model_loaded": bool(mlpredict.is_model_loaded()),
+        "model_version": mlpredict.model_version_loaded() or meta.get("model_version"),
+        "dataset_version": DATASET_VERSION,
+        "llm_provider": "llm" if llm_configured() else "recuperacion_local",
+        "ganador": ganador,
+        "metricas": metricas,
+        "comparativa_modelos": comparativa,
+        "datasets": datasets,
+        "conversacion": {
+            "intents": conv_stats.get("intents"),
+            "ejemplos": conv_stats.get("ejemplos"),
+            "variantes": conv_stats.get("variantes"),
+        },
+        "entrenamiento": entrenamiento,
+        "advertencia": ADVERTENCIA,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
 @app.get("/health")
@@ -229,6 +371,14 @@ def health(x_ai_service_token: str | None = Header(default=None)) -> dict:
         "llm_provider": "llm" if llm_configured() else "recuperacion_local",
         "dataset_version": DATASET_VERSION,
     }
+
+
+@app.get("/ai/status")
+def ai_status(x_ai_service_token: str | None = Header(default=None)) -> dict:
+    """Estado completo del módulo IA para el frontend (contrato fijo)."""
+    _check_token(x_ai_service_token)
+    return _build_status()
+
 
 
 @app.post("/ml/analyze-scenario")
@@ -326,6 +476,36 @@ def assistant(
 ) -> dict:
     _check_token(x_ai_service_token)
 
+    # 1) Capa conversacional (saludo, despedida, etc.): NO es un LLM falso.
+    intent_conv = conversacion_mod.detectar(body.mensaje)
+    if intent_conv:
+        if llm_configured():
+            messages = [
+                {
+                    "role": "system",
+                    "content": (
+                        "Eres el asistente educativo de BetGO (18+, sin dinero real). "
+                        "Responde de forma breve, cercana y natural a este mensaje "
+                        "conversacional. No inventes contenido del curso."
+                    ),
+                },
+                {"role": "user", "content": body.mensaje},
+            ]
+            texto, proveedor_llm, _ = try_chat_completion(messages)
+            if proveedor_llm == "llm" and texto:
+                return {
+                    "respuesta": str(texto).strip(),
+                    "fuentes": [],
+                    "proveedor": "llm",
+                }
+        resp_conv = conversacion_mod.responder(body.mensaje)
+        return {
+            "respuesta": resp_conv or "",
+            "fuentes": [],
+            "proveedor": "conversacion_local",
+        }
+
+    # 2) Flujo educativo habitual: retriever + LLM o recuperacion_local.
     historial: list[dict] = []
     if body.historial:
         historial = [{"rol": h.rol, "texto": h.texto} for h in body.historial]

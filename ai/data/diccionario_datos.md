@@ -50,8 +50,22 @@
 | dificultad | ordinal | Fácil / media / difícil (según estadísticas de acierto) | 1 – 3 |
 | tasa_acierto | numérica | Proporción de aciertos históricos en la plataforma (null si sin datos) | 0 – 1 |
 
+## 4. `dataset_conversacion.csv` — conversación orgánica del asistente
+
+| Variable | Tipo | Descripción | Dominio |
+| --- | --- | --- | --- |
+| intent | categórica nominal | Intención conversacional | saludo, despedida, agradecimiento, animo, capacidades, identidad, estado_animo, broma, fuera_de_tema |
+| ejemplo_usuario | texto | Mensaje de usuario representativo | libre |
+| variante_respuesta | texto | Variante de respuesta orgánica (sin emojis) | libre |
+| tono | categórica nominal | Tono de la variante | cercano / profesional / entusiasta / honesto |
+
+Detalle completo en [`diccionario_conversacion.md`](diccionario_conversacion.md).
+El proveedor de estas respuestas es `conversacion_local` (no es un LLM).
+
 ## Notas
 
 - Los identificadores (`id_partido`, `id_pregunta`) no se usan como predictores.
 - Las reglas de validación deportivas se aplican en `ml/prepare.py`.
 - La generación es determinista con semilla 42 (`ml/dataset.py`).
+- `dataset_conversacion.csv` es un archivo estático (no se regenera con
+  `ml.dataset`) y alimenta la capa `assistant/conversacion.py`.
