@@ -45,17 +45,36 @@ export default function Chatbot() {
     e.preventDefault()
     const text = input.trim()
     if (!text || busy) return
+    const historial = msgs
+      .filter((m) => m.text && !m.welcome)
+      .slice(-6)
+      .map((m) => ({ rol: m.from === 'user' ? 'usuario' : 'asistente', texto: m.text.slice(0, 200) }))
     setMsgs((prev) => [...prev, { from: 'user', text }])
     setInput('')
     setBusy(true)
     try {
-      const r = await api.post('/chat', { mensaje: text })
-      setMsgs((prev) => [...prev, { from: 'bot', text: r.respuesta }])
-    } catch {
+      const r = await api.post('/ai/assistant', { mensaje: text, historial })
       setMsgs((prev) => [
         ...prev,
-        { from: 'bot', text: 'No pude procesar la consulta ahora mismo. Inténtalo de nuevo en unos segundos.' },
+        { from: 'bot', text: r.respuesta, fuentes: r.fuentes || [], proveedor: r.proveedor },
       ])
+    } catch (e) {
+      if (e.status === 503 || e.network) {
+        try {
+          const r2 = await api.post('/chat', { mensaje: text })
+          setMsgs((prev) => [
+            ...prev,
+            { from: 'bot', text: r2.respuesta, fuentes: [], proveedor: 'reglas' },
+          ])
+        } catch {
+          setMsgs((prev) => [
+            ...prev,
+            { from: 'bot', text: 'No pude procesar la consulta ahora mismo. Inténtalo de nuevo en unos segundos.' },
+          ])
+        }
+      } else {
+        setMsgs((prev) => [...prev, { from: 'bot', text: e.message || 'No pude procesar la consulta.' }])
+      }
     } finally {
       setBusy(false)
     }
@@ -85,6 +104,16 @@ export default function Chatbot() {
             {msgs.map((m, i) => (
               <div key={i} className={`chat-bubble ${m.from}`}>
                 {m.text}
+                {m.from === 'bot' && (m.fuentes?.length || m.proveedor) ? (
+                  <div className="muted" style={{ marginTop: 8, fontSize: 10.5, lineHeight: 1.5 }}>
+                    {m.proveedor === 'llm' ? 'Asistente IA · con fuentes' : m.proveedor === 'recuperacion_local' ? 'Asistente · contenido del curso' : m.proveedor === 'reglas' ? 'Respaldo de reglas' : null}
+                    {m.fuentes?.length ? (
+                      <div>
+                        Fuentes: {m.fuentes.map((f) => f.titulo).filter(Boolean).join(' · ')}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             ))}
             {busy ? (

@@ -1,0 +1,207 @@
+{
+  "model_version": "1.0.0",
+  "modelo": "logistic_regression",
+  "matriz_confusion": {
+    "labels": [
+      "local",
+      "empate",
+      "visitante"
+    ],
+    "values": [
+      [
+        221,
+        92,
+        99
+      ],
+      [
+        129,
+        121,
+        123
+      ],
+      [
+        107,
+        65,
+        243
+      ]
+    ]
+  },
+  "metricas_test": {
+    "accuracy": 0.4875,
+    "precision_macro": 0.48047368838888094,
+    "recall_macro": 0.48211557283560436,
+    "f1_macro": 0.4775463760865966,
+    "log_loss": 1.0121506347923845,
+    "roc_auc_ovr_macro": 0.6700572130509631,
+    "classes": [
+      "empate",
+      "local",
+      "visitante"
+    ],
+    "matriz_confusion": {
+      "labels": [
+        "local",
+        "empate",
+        "visitante"
+      ],
+      "values": [
+        [
+          221,
+          92,
+          99
+        ],
+        [
+          129,
+          121,
+          123
+        ],
+        [
+          107,
+          65,
+          243
+        ]
+      ]
+    }
+  },
+  "metricas_por_liga": {
+    "Bundesliga": {
+      "n": 164,
+      "accuracy": 0.4451219512195122,
+      "f1_macro": 0.3387096774193548
+    },
+    "LaLiga": {
+      "n": 169,
+      "accuracy": 0.44970414201183434,
+      "f1_macro": 0.3558565287390662
+    },
+    "NBA": {
+      "n": 179,
+      "accuracy": 0.6312849162011173,
+      "f1_macro": 0.4555058414118817
+    },
+    "NFL": {
+      "n": 171,
+      "accuracy": 0.4678362573099415,
+      "f1_macro": 0.40725118369505137
+    },
+    "NHL": {
+      "n": 167,
+      "accuracy": 0.47904191616766467,
+      "f1_macro": 0.40815775881341687
+    },
+    "Premier League": {
+      "n": 189,
+      "accuracy": 0.455026455026455,
+      "f1_macro": 0.3979568854568855
+    },
+    "Serie A": {
+      "n": 161,
+      "accuracy": 0.4782608695652174,
+      "f1_macro": 0.3789211864721387
+    }
+  },
+  "calibracion_reliability": [
+    {
+      "bin": 0,
+      "confianza_min": 0.0,
+      "confianza_max": 0.1,
+      "n": 0,
+      "confianza_media": null,
+      "precision": null
+    },
+    {
+      "bin": 1,
+      "confianza_min": 0.1,
+      "confianza_max": 0.2,
+      "n": 0,
+      "confianza_media": null,
+      "precision": null
+    },
+    {
+      "bin": 2,
+      "confianza_min": 0.2,
+      "confianza_max": 0.30000000000000004,
+      "n": 0,
+      "confianza_media": null,
+      "precision": null
+    },
+    {
+      "bin": 3,
+      "confianza_min": 0.30000000000000004,
+      "confianza_max": 0.4,
+      "n": 185,
+      "confianza_media": 0.37066154280491653,
+      "precision": 0.3945945945945946
+    },
+    {
+      "bin": 4,
+      "confianza_min": 0.4,
+      "confianza_max": 0.5,
+      "n": 606,
+      "confianza_media": 0.45231683390079974,
+      "precision": 0.4405940594059406
+    },
+    {
+      "bin": 5,
+      "confianza_min": 0.5,
+      "confianza_max": 0.6000000000000001,
+      "n": 222,
+      "confianza_media": 0.5433330246236209,
+      "precision": 0.5315315315315315
+    },
+    {
+      "bin": 6,
+      "confianza_min": 0.6000000000000001,
+      "confianza_max": 0.7000000000000001,
+      "n": 105,
+      "confianza_media": 0.6398013946318328,
+      "precision": 0.638095238095238
+    },
+    {
+      "bin": 7,
+      "confianza_min": 0.7000000000000001,
+      "confianza_max": 0.8,
+      "n": 51,
+      "confianza_media": 0.7468617009226064,
+      "precision": 0.6862745098039216
+    },
+    {
+      "bin": 8,
+      "confianza_min": 0.8,
+      "confianza_max": 0.9,
+      "n": 27,
+      "confianza_media": 0.8448904568671998,
+      "precision": 0.8148148148148148
+    },
+    {
+      "bin": 9,
+      "confianza_min": 0.9,
+      "confianza_max": 1.0,
+      "n": 4,
+      "confianza_media": 0.9249721890158995,
+      "precision": 0.75
+    }
+  ],
+  "comparacion_modelos": {
+    "logistic_regression": {
+      "cv_f1_macro_mean": 0.4799280851929241,
+      "cv_log_loss_mean": 1.0063735259409854,
+      "test_accuracy": 0.4875,
+      "test_f1_macro": 0.4775463760865966,
+      "test_roc_auc_ovr_macro": 0.6700572130509631
+    },
+    "decision_tree": {
+      "cv_f1_macro_mean": 0.3881404258191431,
+      "cv_log_loss_mean": 22.01666494518572,
+      "test_accuracy": 0.3983333333333333,
+      "test_f1_macro": 0.3972816814056372,
+      "test_roc_auc_ovr_macro": 0.5481496443556816
+    },
+    "random_forest": {
+      "cv_f1_macro_mean": 0.4581191713928563,
+      "cv_log_loss_mean": 1.0294371682238355,
+      "test_accuracy": 0.4666666666666667,
+      "test_f1_macro": 0.4593451510688131,
+      "test_roc_auc_ovr_macro": 0.6524342007410103
+    }
+  }
+}

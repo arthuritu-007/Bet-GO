@@ -139,6 +139,36 @@ main                        ← versión estable consolidada
 
 Los commits siguen **Conventional Commits** (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 
+## Módulo de IA
+
+BetGO incluye un módulo de inteligencia artificial integrado (propuesta: `BETGO_DOCUMENTACION/06_Modulo_IA/`):
+
+- **Análisis de escenarios** — modelo de ML (Regresión Logística seleccionada sobre Árbol y Random Forest) que estima probabilidades de resultado, las compara con la probabilidad implícita de la cuota y explica las variables influyentes. Con datos insuficientes lo declara en lugar de inventar.
+- **Asistente educativo** — responde sobre probabilidad, cuotas y lecciones citando el contenido real del curso. Con clave de proveedor LLM configurada usa el modelo de lenguaje; sin ella responde con recuperación de material (declarado en la respuesta, nunca simulado).
+- **Aprendizaje personalizado** — detecta temas débiles y recomienda lecciones con la razón concreta, calculado sobre el progreso real del usuario.
+
+### Puesta en marcha del servicio de IA
+
+```bash
+cd ai
+python -m venv .venv              # o el python del sistema
+.venv/Scripts/pip install -r requirements.txt   # (Linux/Mac: .venv/bin/pip)
+cp .env.example .env              # configurar AI_LLM_API_KEY si se desea el asistente LLM
+.venv/Scripts/python -m uvicorn app:app --host 127.0.0.1 --port 8001
+```
+
+Después, `npm run server` (Express hace de pasarela autenticada bajo `/api/ai/*`). Ver `ai/README.md` para datasets, entrenamiento (`python -m ml.dataset` / `python -m ml.train`) y ejemplos curl.
+
+### Métricas reales del modelo (entrenamiento ejecutado)
+
+| Modelo | F1-macro (test) | Accuracy | ROC-AUC OvR | log-loss |
+| --- | --- | --- | --- | --- |
+| **Regresión Logística (seleccionado)** | **0,4775** | **0,4875** | **0,6701** | 1,0122 |
+| Árbol de Decisión | 0,3973 | 0,3983 | 0,5481 | 21,6863 |
+| Random Forest | 0,4593 | 0,4667 | 0,6524 | 1,0308 |
+
+Dataset de entrenamiento sintético (6.000 registros, identificados como `fuente: sintetico`); métricas completas en `ai/ml/models/metadatos.json`.
+
 ## Pruebas
 
 ```bash

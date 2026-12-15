@@ -14,6 +14,7 @@ import simulationsRoutes from './routes/simulations.js';
 import fantasyRoutes from './routes/fantasy.js';
 import chatRoutes from './routes/chat.js';
 import adminRoutes from './routes/admin.js';
+import aiRoutes from './routes/ai.js';
 
 const ALLOWED_ORIGINS = new Set(['http://localhost:5173', 'http://127.0.0.1:5173']);
 
@@ -56,6 +57,7 @@ export function createApp({ dbPath = process.env.DB_PATH || DEFAULT_DB_PATH } = 
   api.use(fantasyRoutes());
   api.use(chatRoutes());
   api.use(adminRoutes());
+  api.use(aiRoutes());
   app.use('/api', api);
 
   app.use((req, res) => res.status(404).json({ error: 'Ruta no encontrada' }));

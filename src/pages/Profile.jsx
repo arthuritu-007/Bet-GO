@@ -4,6 +4,7 @@ import { api, xpLabel } from '../api/client.js'
 import { levelFromXp, LEVELS } from '../data/levels.js'
 import { PageHeader, Card, StatCard, ProgressBar, Tag, Button, EmptyState } from '../components/ui.jsx'
 import { initialsOf, formatDate } from '../utils/format.js'
+import Recommendations from '../components/Recommendations.jsx'
 
 export default function Profile({ user, onNavigate, onLogout }) {
   const progress = useApi('/progress')
@@ -53,6 +54,7 @@ export default function Profile({ user, onNavigate, onLogout }) {
 
       <div className="home-grid">
         <div className="stack">
+          <Recommendations />
           <Card>
             <div className="row-between">
               <p className="eyebrow">Actividad</p>

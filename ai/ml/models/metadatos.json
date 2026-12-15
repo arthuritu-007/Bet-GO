@@ -1,0 +1,219 @@
+{
+  "model_version": "1.0.0",
+  "fecha_entrenamiento": "2026-12-15T06:41:59.169428+00:00",
+  "features": [
+    "es_local_bin",
+    "forma_puntos_5",
+    "prom_goles_favor",
+    "prom_goles_contra",
+    "prom_tiros_puerta",
+    "prom_posesion_pct",
+    "dias_descanso",
+    "racha_sin_ganar",
+    "rating_elo",
+    "liga"
+  ],
+  "target": "resultado",
+  "clases": [
+    "local",
+    "empate",
+    "visitante"
+  ],
+  "distribucion_clases": {
+    "visitante": 0.3455,
+    "local": 0.3433333333333333,
+    "empate": 0.31116666666666665
+  },
+  "conteo_clases": {
+    "visitante": 2073,
+    "local": 2060,
+    "empate": 1867
+  },
+  "dataset": {
+    "path": "C:\\Users\\axelo\\XiaomiMiMoProjects\\BetGO\\ai\\data\\dataset_partidos.csv",
+    "hash_sha256": "52731359571efef7a75d0b50b3c42ed86fb0f956c4e2ba832d05360ada388347",
+    "n_filas": 6000,
+    "seed": 42
+  },
+  "algoritmos_candidatos": [
+    "logistic_regression",
+    "decision_tree",
+    "random_forest"
+  ],
+  "seleccion": {
+    "criterio": "F1-macro CV (desempate por menor log-loss CV)",
+    "ganador": "logistic_regression"
+  },
+  "metricas_por_modelo": {
+    "logistic_regression": {
+      "cv_f1_macro_mean": 0.4799280851929241,
+      "cv_f1_macro_std": 0.011013300206635577,
+      "cv_log_loss_mean": 1.0063735259409854,
+      "cv_log_loss_std": 0.01647528602438434,
+      "test": {
+        "accuracy": 0.4875,
+        "precision_macro": 0.48047368838888094,
+        "recall_macro": 0.48211557283560436,
+        "f1_macro": 0.4775463760865966,
+        "log_loss": 1.0121506347923845,
+        "roc_auc_ovr_macro": 0.6700572130509631,
+        "classes": [
+          "empate",
+          "local",
+          "visitante"
+        ],
+        "matriz_confusion": {
+          "labels": [
+            "local",
+            "empate",
+            "visitante"
+          ],
+          "values": [
+            [
+              221,
+              92,
+              99
+            ],
+            [
+              129,
+              121,
+              123
+            ],
+            [
+              107,
+              65,
+              243
+            ]
+          ]
+        }
+      }
+    },
+    "decision_tree": {
+      "cv_f1_macro_mean": 0.3881404258191431,
+      "cv_f1_macro_std": 0.017902166454349562,
+      "cv_log_loss_mean": 22.01666494518572,
+      "cv_log_loss_std": 0.6483962836458207,
+      "test": {
+        "accuracy": 0.3983333333333333,
+        "precision_macro": 0.3972616689723101,
+        "recall_macro": 0.39735568422209105,
+        "f1_macro": 0.3972816814056372,
+        "log_loss": 21.68626478911882,
+        "roc_auc_ovr_macro": 0.5481496443556816,
+        "classes": [
+          "empate",
+          "local",
+          "visitante"
+        ],
+        "matriz_confusion": {
+          "labels": [
+            "local",
+            "empate",
+            "visitante"
+          ],
+          "values": [
+            [
+              176,
+              116,
+              120
+            ],
+            [
+              115,
+              137,
+              121
+            ],
+            [
+              128,
+              122,
+              165
+            ]
+          ]
+        }
+      }
+    },
+    "random_forest": {
+      "cv_f1_macro_mean": 0.4581191713928563,
+      "cv_f1_macro_std": 0.01505400524074008,
+      "cv_log_loss_mean": 1.0294371682238355,
+      "cv_log_loss_std": 0.011125186761423756,
+      "test": {
+        "accuracy": 0.4666666666666667,
+        "precision_macro": 0.459641502308727,
+        "recall_macro": 0.4621576495732795,
+        "f1_macro": 0.4593451510688131,
+        "log_loss": 1.0308140252027256,
+        "roc_auc_ovr_macro": 0.6524342007410103,
+        "classes": [
+          "empate",
+          "local",
+          "visitante"
+        ],
+        "matriz_confusion": {
+          "labels": [
+            "local",
+            "empate",
+            "visitante"
+          ],
+          "values": [
+            [
+              211,
+              96,
+              105
+            ],
+            [
+              118,
+              123,
+              132
+            ],
+            [
+              97,
+              92,
+              226
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "metricas_seleccionado": {
+    "cv_f1_macro_mean": 0.4799280851929241,
+    "cv_log_loss_mean": 1.0063735259409854,
+    "test": {
+      "accuracy": 0.4875,
+      "precision_macro": 0.48047368838888094,
+      "recall_macro": 0.48211557283560436,
+      "f1_macro": 0.4775463760865966,
+      "log_loss": 1.0121506347923845,
+      "roc_auc_ovr_macro": 0.6700572130509631,
+      "classes": [
+        "empate",
+        "local",
+        "visitante"
+      ],
+      "matriz_confusion": {
+        "labels": [
+          "local",
+          "empate",
+          "visitante"
+        ],
+        "values": [
+          [
+            221,
+            92,
+            99
+          ],
+          [
+            129,
+            121,
+            123
+          ],
+          [
+            107,
+            65,
+            243
+          ]
+        ]
+      }
+    }
+  }
+}

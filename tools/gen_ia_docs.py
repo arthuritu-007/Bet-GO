@@ -16,12 +16,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from doc_engine import render_document  # noqa: E402
 import content_ia  # noqa: E402
+import content_ia_impl  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 OUT = os.path.join(ROOT, "BETGO_DOCUMENTACION", "06_Modulo_IA")
 
 PLAN = [
     ("18_Propuesta_Implementacion_Modulo_IA.pdf", content_ia.DOC),
+    ("19_Implementacion_Modulo_IA.pdf", content_ia_impl.DOC),
 ]
 
 

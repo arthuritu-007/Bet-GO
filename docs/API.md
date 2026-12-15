@@ -133,3 +133,25 @@ Mapeo de datos ESPN â†’ tabla `partidos`: equipos, logos, marcador, `estado` (`p
 - CORS restringido a `http://localhost:5173` y `http://127.0.0.1:5173`.
 - Endpoints pÃºblicos de deportes se cachean en SQLite (tabla `partidos`) y toleran fallo de red devolviendo la Ãºltima cachÃ©.
 - Saldo virtual BG: sin depÃ³sitos ni retiros; plataforma 18+ estrictamente educativa.
+
+---
+
+## Módulo de IA (/api/ai/*)
+
+Pasarela autenticada del backend hacia el servicio de IA (i/, FastAPI en http://127.0.0.1:8001). El backend valida entradas, protege el secreto interno (X-AI-Service-Token) y devuelve **503** {error} si el servicio no está disponible. Nunca se exponen credenciales del proveedor de lenguaje al frontend.
+
+| Método | Ruta | Rol | Descripción |
+| --- | --- | --- | --- |
+| GET | /ai/health | usuario | Estado del servicio de IA, versión del modelo cargado y proveedor activo (llm \| ecuperacion_local) |
+| POST | /ai/analyze-scenario | usuario | Análisis educativo de un escenario: {partido_id?, resultado_elegido?, stake?, features?, equipo_local?, equipo_visitante?} ? probabilidades del modelo, variables influyentes, comparación con la cuota (prob. implícita, margen, EV) y advertencia educativa. Con partido_id el backend enriquece el escenario desde la BD. |
+| POST | /ai/assistant | usuario | {mensaje, historial?} ? {respuesta, fuentes[], proveedor}. Las fuentes son lecciones/cursos reales del contenido de BetGO. El historial se persiste en chatbot_sesiones. |
+| GET | /ai/recommendations | usuario | Recomendaciones sobre el **progreso real** del usuario autenticado: {temas_debiles[], recomendaciones[{tipo,id,titulo,razon}], explicacion} |
+| POST | /ai/predict | editor / admin | {features:{...numéricas}} ? predicción directa del modelo (uso de pruebas) |
+
+### Notas de implementación del módulo
+
+- Servicio de IA en i/ (Python, FastAPI + scikit-learn). Arranque: ver i/README.md.
+- Variables de entorno del servicio (nunca en el cliente): AI_SERVICE_TOKEN, AI_LLM_API_KEY, AI_LLM_BASE_URL, AI_LLM_MODEL, AI_DB_PATH.
+- El asistente usa el contenido real de lecciones; sin clave de proveedor de lenguaje responde con recuperación de contenido declarando proveedor: "recuperacion_local" (sin simular IA).
+- El modelo se entrena por fuera (python -m ml.train) y se carga al arrancar el servicio; no se entrena por solicitud. Las métricas publicadas en i/ml/models/metadatos.json son las reales del entrenamiento.
+- Datos de entrenamiento sintéticos, identificados como uente: "sintetico" en i/data/.

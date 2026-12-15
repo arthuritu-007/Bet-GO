@@ -1,0 +1,9 @@
+id_pregunta,id_leccion,id_curso,tema,dificultad,tasa_acierto
+1,1,1,catalogo,2,
+2,2,1,catalogo,2,
+3,3,2,catalogo,2,
+4,4,2,catalogo,2,
+5,5,3,catalogo,2,
+6,6,3,catalogo,2,
+7,7,4,catalogo,2,
+8,8,4,catalogo,2,

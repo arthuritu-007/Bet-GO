@@ -4,6 +4,7 @@ import { useApi } from '../hooks/useAuth.jsx'
 import { api } from '../api/client.js'
 import { PageHeader, Card, ProgressBar, Tag, Button } from '../components/ui.jsx'
 import Ventana from '../components/Ventana.jsx'
+import Recommendations from '../components/Recommendations.jsx'
 
 const iconMap = { compass: Compass, chart: ChartNoAxesCombined, brain: Brain, layers: Layers, target: Target }
 
@@ -28,6 +29,20 @@ export default function Learn({ user, notify, onXp, search }) {
     setLessonId(id)
     setAnswers({})
     setResult(null)
+  }
+
+  async function openRecommended(lessonId) {
+    try {
+      const l = await api.get(`/lessons/${lessonId}`)
+      if (l?.curso_id) {
+        setOpenRoute(l.curso_id)
+        openLesson(lessonId)
+      } else {
+        notify?.('No se pudo ubicar la lección recomendada')
+      }
+    } catch (e) {
+      notify?.(e.message || 'No se pudo abrir la lección recomendada')
+    }
   }
 
   function backToRoute() {
@@ -75,6 +90,10 @@ export default function Learn({ user, notify, onXp, search }) {
         title="Aprende con criterio"
         description="Cinco rutas progresivas. Al seleccionar una ruta se abre su contenido en una ventana: lecciones, cuestionarios y XP sin saturar la página."
       />
+
+      <div style={{ marginBottom: 22 }}>
+        <Recommendations onOpenLesson={openRecommended} />
+      </div>
 
       <div className="grid-2" style={{ marginBottom: 28 }}>
         {filtered.map((course) => {

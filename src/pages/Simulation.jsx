@@ -5,6 +5,7 @@ import { api, xpLabel } from '../api/client.js'
 import { probabilityFromOdd, expectedValue, formatDate } from '../utils/format.js'
 import { PageHeader, Card, Button, Tag, ProgressBar, EmptyState } from '../components/ui.jsx'
 import Ventana from '../components/Ventana.jsx'
+import AiAnalysis from '../components/AiAnalysis.jsx'
 
 export default function Simulation({ user, notify, onXp }) {
   const matches = useApi('/matches')
@@ -209,6 +210,8 @@ export default function Simulation({ user, notify, onXp }) {
               </Button>
             </div>
           </Card>
+
+          <AiAnalysis match={match} pick={pick} stake={stake} />
 
           {last ? (
             <div className={`sim-result ${last.resultado === 'ganada' ? 'win' : last.resultado === 'perdida' ? 'loss' : ''}`}>
