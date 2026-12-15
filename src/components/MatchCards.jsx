@@ -121,3 +121,63 @@ export function UpcomingList({ matches }) {
     </div>
   )
 }
+
+export function MatchCard({ m, onOpen, onSimulate }) {
+  const fecha = m.fecha ? new Date(m.fecha) : null
+  const hora = fecha ? fecha.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Por confirmar'
+  const enVivo = m.estado === 'en_vivo'
+  const finalizado = m.estado === 'finalizado'
+  return (
+    <article className="match-card">
+      <div className="match-card-top">
+        <span className="tag">{m.liga}</span>
+        <span className={`match-status ${m.estado}`}>{enVivo ? 'EN VIVO' : finalizado ? 'FINALIZADO' : 'PRÓXIMO'}</span>
+      </div>
+      <div className="match-card-teams">
+        <div className="mc-team">
+          {m.logo_local ? (
+            <img className="mc-logo" src={m.logo_local} alt="" loading="lazy" />
+          ) : (
+            <span className="mc-logo mc-logo-fb">{(m.equipo_local || '?').charAt(0)}</span>
+          )}
+          <strong>{m.equipo_local}</strong>
+        </div>
+        <div className="mc-vs">
+          {finalizado || m.marcador_local != null ? (
+            <span className="mc-score">
+              {m.marcador_local ?? 0} - {m.marcador_visit ?? 0}
+            </span>
+          ) : (
+            <span className="mc-vs-txt">VS</span>
+          )}
+          <small>{hora}</small>
+        </div>
+        <div className="mc-team">
+          {m.logo_visit ? (
+            <img className="mc-logo" src={m.logo_visit} alt="" loading="lazy" />
+          ) : (
+            <span className="mc-logo mc-logo-fb">{(m.equipo_visit || '?').charAt(0)}</span>
+          )}
+          <strong>{m.equipo_visit}</strong>
+        </div>
+      </div>
+      <div className="match-card-odds">
+        {m.cuota_local ? (
+          <>
+            <span className="mc-odd"><em>1</em> {Number(m.cuota_local).toFixed(2)}</span>
+            <span className="mc-odd"><em>X</em> {Number(m.cuota_empate || 0).toFixed(2)}</span>
+            <span className="mc-odd"><em>2</em> {Number(m.cuota_visitante || m.cuota_visit || 0).toFixed(2)}</span>
+          </>
+        ) : (
+          <span className="muted small">Sin cuotas publicadas</span>
+        )}
+      </div>
+      <div className="match-card-actions">
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onOpen}>Detalle</button>
+        {!finalizado && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={onSimulate}>Simular</button>
+        )}
+      </div>
+    </article>
+  )
+}

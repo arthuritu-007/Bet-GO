@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   Sparkles, BrainCircuit, RefreshCw, Loader2, Send, Scale, BookOpen,
-  AlertTriangle, Database, Users, MessageSquare, Activity,
+  AlertTriangle, Database, Users, MessageSquare, Activity, Plus,
 } from 'lucide-react'
 import { api, xpLabel } from '../api/client.js'
 import { Card, Tag, Button, EmptyState, StatCard, ProgressBar } from '../components/ui.jsx'
@@ -50,6 +50,40 @@ export default function AiLab({ notify }) {
   const [recs, setRecs] = useState({ status: 'idle', data: null, error: null })
   const [users, setUsers] = useState([])
   const [matches, setMatches] = useState([])
+  // Gestión del dataset de conversación
+  const [conv, setConv] = useState({ status: 'idle', data: null, error: null })
+  const [convForm, setConvForm] = useState({ intent: 'saludo', ejemplo_usuario: '', variante_respuesta: '', tono: 'neutro' })
+  const [convBusy, setConvBusy] = useState(false)
+
+  async function loadConv() {
+    try {
+      const data = await api.get('/ai/conversacion')
+      setConv({ status: 'ok', data, error: null })
+    } catch (e) {
+      setConv({ status: 'error', data: null, error: e.message })
+    }
+  }
+
+  async function addConv(e) {
+    e.preventDefault()
+    setConvBusy(true)
+    try {
+      await api.post('/ai/conversacion', {
+        intent: convForm.intent.trim(),
+        ejemplo_usuario: convForm.ejemplo_usuario.trim(),
+        variante_respuesta: convForm.variante_respuesta.trim(),
+        tono: convForm.tono.trim() || 'neutro',
+      })
+      notify?.('Entrada añadida al dataset de conversación')
+      setConvForm({ intent: convForm.intent, ejemplo_usuario: '', variante_respuesta: '', tono: 'neutro' })
+      await loadConv()
+      await loadStatus()
+    } catch (err) {
+      notify?.(err.message)
+    } finally {
+      setConvBusy(false)
+    }
+  }
 
   async function loadStatus() {
     setStatus({ status: 'loading', data: null, error: null })
@@ -65,6 +99,7 @@ export default function AiLab({ notify }) {
     if (loaded) return
     setLoaded(true)
     loadStatus().catch(() => {})
+    loadConv().catch(() => {})
     try {
       const u = await api.get('/admin/users')
       setUsers(Array.isArray(u) ? u : u.items || [])
@@ -299,6 +334,86 @@ export default function AiLab({ notify }) {
             ) : null}
           </StateBlock>
         </div>
+      </Card>
+
+      <Card>
+        <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div>
+            <p className="eyebrow">Dataset de conversación</p>
+            <h3 style={{ fontSize: 16, margin: '6px 0 4px' }}>Ampliar respuestas orgánicas</h3>
+            <p className="muted small">
+              Añade variantes de respuesta (saludos, despedidas, etc.) o suelta CSVs extra en <span className="mono" style={{ fontSize: 11 }}>ai/data/conversacion_*.csv</span>: el servicio los fusiona al arrancar.
+            </p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={loadConv}>
+            <RefreshCw size={14} /> Recargar dataset
+          </Button>
+        </div>
+
+        {conv.status === 'ok' && conv.data ? (
+          <>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap', margin: '12px 0' }}>
+              {(conv.data.intents || []).map((i) => (
+                <span key={i.intent} className="chip">
+                  {i.intent} · {i.variantes.length} variante(s)
+                </span>
+              ))}
+            </div>
+            <p className="muted small" style={{ marginBottom: 12 }}>
+              Total: {conv.data.total_filas} filas · archivos: {(conv.data.archivos || []).join(', ') || '—'}
+            </p>
+          </>
+        ) : conv.status === 'error' ? (
+          <p className="muted small" style={{ color: 'var(--danger)' }}>{conv.error}</p>
+        ) : null}
+
+        <form onSubmit={addConv} className="form-grid">
+          <label className="field">
+            <span>Intent</span>
+            <input
+              list="ai-intents"
+              value={convForm.intent}
+              onChange={(e) => setConvForm({ ...convForm, intent: e.target.value })}
+              placeholder="saludo"
+              required
+              maxLength={40}
+            />
+            <datalist id="ai-intents">
+              {(conv.data?.intents || []).map((i) => (
+                <option key={i.intent} value={i.intent} />
+              ))}
+            </datalist>
+          </label>
+          <label className="field">
+            <span>Tono</span>
+            <input value={convForm.tono} onChange={(e) => setConvForm({ ...convForm, tono: e.target.value })} placeholder="cercano / motivador…" maxLength={40} />
+          </label>
+          <label className="field span-2">
+            <span>Ejemplo de mensaje del usuario</span>
+            <input
+              value={convForm.ejemplo_usuario}
+              onChange={(e) => setConvForm({ ...convForm, ejemplo_usuario: e.target.value })}
+              placeholder="hola, buen día"
+              required
+              maxLength={300}
+            />
+          </label>
+          <label className="field span-2">
+            <span>Variante de respuesta del asistente</span>
+            <input
+              value={convForm.variante_respuesta}
+              onChange={(e) => setConvForm({ ...convForm, variante_respuesta: e.target.value })}
+              placeholder="¡Hola! ¿Qué te gustaría explorar hoy?"
+              required
+              maxLength={300}
+            />
+          </label>
+          <div className="span-2">
+            <Button type="submit" disabled={convBusy}>
+              {convBusy ? <Loader2 size={14} className="spin" /> : <Plus size={14} />} Añadir al dataset
+            </Button>
+          </div>
+        </form>
       </Card>
 
       <div className="grid-2">

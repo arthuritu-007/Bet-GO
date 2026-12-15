@@ -1,16 +1,19 @@
 import { useMemo, useState } from 'react'
-import { Shield, Plus, Check, Users, Loader2, Info } from 'lucide-react'
+import { Shield, Plus, Check, Users, Loader2, Info, X } from 'lucide-react'
 import { useApi } from '../hooks/useAuth.jsx'
 import { api } from '../api/client.js'
 import { PageHeader, Card, Button, Tag, EmptyState, ProgressBar } from '../components/ui.jsx'
 
 const BUDGET = 60
 const POSITIONS = ['POR', 'DEF', 'MED', 'DEL']
+const POS_LABEL = { POR: 'Porteros', DEF: 'Defensas', MED: 'Centrocampistas', DEL: 'Delanteros' }
+const POS_SLOTS = { POR: 1, DEF: 4, MED: 4, DEL: 2 }
 
 export default function Fantasy({ notify, onXp }) {
   const players = useApi('/fantasy/players')
   const lineups = useApi('/fantasy/lineups')
   const [selected, setSelected] = useState([])
+  const [tab, setTab] = useState('POR')
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
 
@@ -18,6 +21,7 @@ export default function Fantasy({ notify, onXp }) {
   const lineup = useMemo(() => selected.map((id) => all.find((p) => p.id === id)).filter(Boolean), [selected, all])
   const spend = lineup.reduce((a, p) => a + Number(p.precio || 0), 0)
   const avgForm = lineup.length ? lineup.reduce((a, p) => a + Number(p.forma || 0), 0) / lineup.length : 0
+  const visible = all.filter((p) => p.posicion === tab)
 
   function toggle(id) {
     setSaved(false)
@@ -51,57 +55,68 @@ export default function Fantasy({ notify, onXp }) {
       <PageHeader
         eyebrow="Fantasy educativo"
         title="Arma tu once de análisis"
-        description="Selecciona jugadores con presupuesto, interpreta su forma y publica tu plantilla. Es un ejercicio de análisis bajo restricciones: no hay premios en dinero."
+        description="Selecciona jugadores por posición, vigila el presupuesto y publica tu plantilla. Un ejercicio de análisis bajo restricciones: no hay premios en dinero."
       />
 
-      <div className="home-grid">
-        <div className="stack" style={{ gap: 18 }}>
+      <div className="sim-workspace">
+        {/* Jugadores por posición */}
+        <div>
+          <div className="tabs" style={{ marginBottom: 14 }}>
+            {POSITIONS.map((pos) => {
+              const n = lineup.filter((p) => p.posicion === pos).length
+              return (
+                <button key={pos} type="button" className={`tab ${tab === pos ? 'active' : ''}`} onClick={() => setTab(pos)}>
+                  {POS_LABEL[pos]} · {n}/{POS_SLOTS[pos]}
+                </button>
+              )
+            })}
+          </div>
+
           {players.loading ? (
             <Card>
               <span className="muted small">
                 <Loader2 size={14} className="spin" /> Cargando jugadores…
               </span>
             </Card>
-          ) : all.length ? (
-            POSITIONS.map((pos) => (
-              <Card key={pos}>
-                <div className="row-between" style={{ marginBottom: 12 }}>
-                  <div>
-                    <p className="eyebrow">{pos}</p>
-                    <h3 style={{ fontSize: 16 }}>
-                      {pos === 'POR' ? 'Porteros' : pos === 'DEF' ? 'Defensas' : pos === 'MED' ? 'Centrocampistas' : 'Delanteros'}
-                    </h3>
-                  </div>
-                  <Tag>{lineup.filter((p) => p.posicion === pos).length} seleccionados</Tag>
-                </div>
-                {all
-                  .filter((p) => p.posicion === pos)
-                  .map((p) => {
-                    const isSel = selected.includes(p.id)
-                    return (
-                      <div key={p.id} className={`player-row ${isSel ? 'selected' : ''}`}>
-                        <span className="pos-badge">{p.posicion}</span>
-                        <div style={{ flex: 1 }}>
-                          <strong style={{ fontSize: 13 }}>{p.nombre}</strong>
-                          <div className="muted small">
-                            {p.equipo} · Forma {Number(p.forma).toFixed(1)}
-                          </div>
-                        </div>
-                        <span className="chip">{Number(p.precio).toFixed(1)} M</span>
-                        <Button size="sm" variant={isSel ? 'secondary' : 'primary'} onClick={() => toggle(p.id)} aria-label={isSel ? 'Quitar' : 'Añadir'}>
-                          {isSel ? <Check size={14} /> : <Plus size={14} />}
-                        </Button>
+          ) : visible.length ? (
+            <div className="sim-picker" style={{ maxHeight: '68vh' }}>
+              {visible.map((p) => {
+                const isSel = selected.includes(p.id)
+                const formPct = Math.min(100, (Number(p.forma) / 10) * 100)
+                return (
+                  <div key={p.id} className={`player-row ${isSel ? 'selected' : ''}`}>
+                    <span className="player-ava">{(p.nombre || '?').charAt(0)}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong style={{ fontSize: 13 }}>{p.nombre}</strong>
+                      <div className="muted small row" style={{ gap: 8, marginTop: 2 }}>
+                        {p.equipo}
+                        <span className="form-bar" title={`Forma ${Number(p.forma).toFixed(1)}`}>
+                          <span style={{ width: `${formPct}%` }} />
+                        </span>
+                        {Number(p.forma).toFixed(1)}
                       </div>
-                    )
-                  })}
-              </Card>
-            ))
+                    </div>
+                    <span className="chip">{Number(p.precio).toFixed(1)} M</span>
+                    <button
+                      type="button"
+                      className={`btn ${isSel ? 'btn-secondary' : 'btn-primary'} btn-sm`}
+                      style={{ width: 34, padding: 0, borderRadius: '50%', height: 34 }}
+                      onClick={() => toggle(p.id)}
+                      aria-label={isSel ? `Quitar a ${p.nombre}` : `Añadir a ${p.nombre}`}
+                    >
+                      {isSel ? <X size={14} /> : <Plus size={14} />}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
           ) : (
             <EmptyState title="Sin jugadores disponibles" text="El plantel fantasy se gestiona desde el panel de administración." />
           )}
         </div>
 
-        <div className="stack" style={{ gap: 18 }}>
+        {/* Tu once */}
+        <aside className="sim-panel">
           <Card>
             <div className="row-between">
               <div>
@@ -110,32 +125,42 @@ export default function Fantasy({ notify, onXp }) {
               </div>
               <Users size={20} color="var(--accent)" />
             </div>
-            <div className="row-between" style={{ margin: '16px 0 8px' }}>
+
+            <div className="form-pitch" style={{ margin: '14px 0' }}>
+              {POSITIONS.map((pos) => (
+                <div key={pos} className="pitch-line">
+                  <span className="pos-name">{pos}</span>
+                  <div className="pitch-slots">
+                    {Array.from({ length: POS_SLOTS[pos] }).map((_, i) => {
+                      const p = lineup.filter((x) => x.posicion === pos)[i]
+                      return p ? (
+                        <span key={i} className="pitch-slot filled">
+                          <strong>{p.nombre}</strong>
+                          {Number(p.precio).toFixed(1)} M
+                        </span>
+                      ) : (
+                        <span key={i} className="pitch-slot">
+                          Vacante
+                        </span>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="row-between" style={{ margin: '10px 0 6px' }}>
               <span className="muted small">Presupuesto usado</span>
               <strong style={{ color: spend > BUDGET ? 'var(--danger)' : 'var(--accent)' }}>
                 {spend.toFixed(1)} / {BUDGET} M
               </strong>
             </div>
             <ProgressBar value={(spend / BUDGET) * 100} thin />
-            <div className="row-between" style={{ margin: '16px 0 8px' }}>
+            <div className="row-between" style={{ margin: '12px 0 8px' }}>
               <span className="muted small">Forma media</span>
               <strong>{avgForm.toFixed(2)}</strong>
             </div>
-            <div style={{ margin: '16px 0' }}>
-              {lineup.length ? (
-                lineup.map((p) => (
-                  <div key={p.id} className="upcoming-item">
-                    <span className="when">{p.posicion}</span>
-                    <span className="teams" style={{ fontSize: 12.5 }}>
-                      {p.nombre}
-                    </span>
-                    <span className="odd">{Number(p.precio).toFixed(1)}</span>
-                  </div>
-                ))
-              ) : (
-                <EmptyState title="Once vacío" text="Añade jugadores para construir tu plantilla." />
-              )}
-            </div>
+
             <Button block onClick={publish} disabled={!lineup.length || spend > BUDGET || busy}>
               {busy ? <Loader2 size={15} className="spin" /> : <Shield size={15} />} Publicar plantilla (+12 XP)
             </Button>
@@ -152,8 +177,8 @@ export default function Fantasy({ notify, onXp }) {
               <div>
                 <p className="eyebrow">Criterio fantasy</p>
                 <p className="muted small">
-                  No elijas solo por nombre: revisa la forma, el rol y el calendario. El presupuesto limita la exposición,
-                  igual que una banca virtual. Equilibrar el once es un ejercicio de análisis bajo restricciones.
+                  No elijas solo por nombre: revisa la barra de forma, el rol y el calendario. El presupuesto limita la
+                  exposición, igual que una banca virtual.
                 </p>
               </div>
             </div>
@@ -163,11 +188,11 @@ export default function Fantasy({ notify, onXp }) {
             <Card>
               <p className="eyebrow">Plantillas publicadas</p>
               <p className="muted small" style={{ marginTop: 8 }}>
-                {myLineups.length} plantillas guardadas en tu cuenta.
+                {myLineups.length} plantilla(s) guardada(s) en tu cuenta.
               </p>
             </Card>
           ) : null}
-        </div>
+        </aside>
       </div>
     </>
   )

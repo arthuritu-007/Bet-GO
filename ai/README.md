@@ -117,17 +117,48 @@ Intents cubiertos:
 | `estado_animo` | cómo estás, qué tal estás |
 | `broma` | cuéntame un chiste, hazme reír |
 | `fuera_de_tema` | dime el clima, cuéntame las noticias |
+| `navegacion` | dónde están las lecciones, cómo uso la app, dónde está el simulador |
+| `xp_niveles` | cómo gano XP, para qué sirve la racha, cómo subo de nivel |
 
 Detección: normalización (minúsculas, sin tildes, sin signos) + ejemplos del
 dataset + patrones con prioridad (`gracias` gana sobre ambigüedades;
 `hola que tal` → `saludo`). Solo frases cortas típicas; las preguntas de
 contenido van al flujo educativo del retriever.
 
-Rotación de variantes: `conversacion.responder(mensaje, seed=None)`. Con `seed`
-es determinista (hash de mensaje+seed); sin `seed` rota por intent para que dos
-saludos seguidos no den siempre la misma fórmula.
+Rotación de variantes: `conversacion.responder(mensaje, seed=None)` usa
+**aleatoriedad real** en cada llamada (sin semilla fija), de modo que dos
+«hola» seguidos pueden recibir respuestas distintas. Con `seed` la elección es
+determinista (hash de mensaje+seed) para tests.
 
 Detalle en [`data/diccionario_conversacion.md`](data/diccionario_conversacion.md).
+
+### Cómo ampliar la conversación / cargar CSVs
+
+El loader de `assistant/conversacion.py` fusiona al arrancar (y con
+`conversacion.recargar()`):
+
+1. El **principal** `ai/data/dataset_conversacion.csv`.
+2. Cualquier extra que coincida con `ai/data/conversacion_*.csv` (mismas
+   columnas: `intent`, `ejemplo_usuario`, `variante_respuesta`, `tono`).
+
+Para ampliar la conversación basta con soltar un archivo, por ejemplo
+`ai/data/conversacion_saludos_extra.csv`:
+
+```csv
+intent,ejemplo_usuario,variante_respuesta,tono
+saludo,holi,Si estás por aquí, empecemos por lo que más te cueste.,cercano
+navegacion,dónde está Ranking,"Ranking está en la navegación principal, junto a Misiones y Logros.",profesional
+```
+
+Reglas:
+
+- Encoding **UTF-8**, cabecera exacta de las 4 columnas.
+- El `intent` puede ser uno existente (suma ejemplos/variantes) o uno nuevo.
+- Variante sin emojis ni fórmulas repetidas; tono cercano-profesional.
+- El servicio los fusiona al arrancar; tras soltar un CSV nuevo, reinicia el
+  servicio (o llama a `conversacion.recargar()`) para recargar.
+- Las filas añadidas con `POST /conversacion` se escriben **solo** en el CSV
+  principal; los extras se leen pero no se modifican.
 
 ## Entrenar
 
@@ -198,7 +229,12 @@ Estado completo del módulo para el frontend. Métricas leídas de
   "datasets": [
     {"archivo": "dataset_partidos.csv", "filas": 6000, "columnas": 15, "fuente": "sintetico"}
   ],
-  "conversacion": {"intents": 9, "ejemplos": 47, "variantes": 34},
+  "conversacion": {
+    "intents": 11,
+    "ejemplos": 120,
+    "variantes": 77,
+    "archivos": ["dataset_conversacion.csv"]
+  },
   "entrenamiento": {"fecha": "...", "features": ["..."], "clases": {}},
   "advertencia": "Estimación educativa; no garantiza resultados ni constituye asesoramiento financiero."
 }
@@ -281,6 +317,41 @@ Flujo:
 `proveedor` ∈ `"llm" | "recuperacion_local" | "conversacion_local"`. Nunca se
 finge un LLM.
 
+### GET `/conversacion`
+
+Agregado del dataset de conversación (CSV principal + extras `conversacion_*.csv`):
+
+```json
+{
+  "intents": [
+    {"intent": "saludo", "ejemplos": ["hola", "buenas"], "variantes": ["¡Hola! ...", "..."]}
+  ],
+  "total_filas": 158,
+  "archivos": ["dataset_conversacion.csv"]
+}
+```
+
+### POST `/conversacion`
+
+Añade una fila al CSV principal y la registra en memoria (para integrar en el
+panel admin):
+
+```json
+{
+  "intent": "saludo",
+  "ejemplo_usuario": "hola de nuevo",
+  "variante_respuesta": "Otra vez por aquí. ¿Seguimos con el curso?",
+  "tono": "cercano"
+}
+```
+
+```json
+{"ok": true, "fila": {"intent": "saludo", "...": "..."}, "total_filas": 159}
+```
+
+Validación: `intent`, `ejemplo_usuario` y `variante_respuesta` obligatorios,
+longitud 1–300 (422 con detalle si es inválido). `tono` es opcional.
+
 ### POST `/recommendations`
 
 ```json
@@ -338,7 +409,8 @@ ai\.venv\Scripts\python.exe -m pytest ai/tests -q
 
 Cubren: auth 401, generación de datasets, pipeline de preparación/entrenamiento,
 inferencia, analyze-scenario, asistente (incl. mock de proveedor y capa
-conversacional), `/ai/status` y recomendaciones.
+conversacional), rotación de variantes, intents `navegacion`/`xp_niveles`,
+`GET`/`POST /conversacion`, carga de CSVs extra, `/ai/status` y recomendaciones.
 
 ## Contrato con Express (referencia)
 
@@ -351,6 +423,8 @@ Express expone `/api/ai/*` y reenvía a este servicio con `X-AI-Service-Token`:
 | `POST /api/ai/recommendations` | `POST /recommendations` |
 | `GET /api/ai/health` | `GET /health` |
 | `GET /api/ai/status` | `GET /ai/status` |
+| `GET /api/ai/conversacion` | `GET /conversacion` |
+| `POST /api/ai/conversacion` | `POST /conversacion` |
 | `POST /api/ai/predict` | `POST /ml/predict` |
 
 La autenticación de usuarios y la validación de permisos se mantienen en Express.

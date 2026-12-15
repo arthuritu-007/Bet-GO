@@ -1,18 +1,22 @@
 """Capa de conversación local del asistente BetGO.
 
 NO es un LLM: detecta intents conversacionales (saludo, despedida, etc.)
-sobre un dataset CSV y elige una variante de respuesta orgánica.
+sobre datasets CSV y elige una variante de respuesta orgánica.
 El proveedor de estas respuestas es «conversacion_local».
+
+Carga fusionada:
+  - ai/data/dataset_conversacion.csv  (principal; el POST /conversacion añade aquí)
+  - ai/data/conversacion_*.csv        (extras, mismo esquema; se fusionan al iniciar)
 """
 
 from __future__ import annotations
 
 import csv
 import hashlib
+import random
 import re
 import sys
 import unicodedata
-from functools import lru_cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -20,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from config import DATA_DIR  # noqa: E402
 
 DATASET_PATH: Path = DATA_DIR / "dataset_conversacion.csv"
+EXTRA_GLOB: str = "conversacion_*.csv"
 
 # Orden de prioridad: los intents más específicos se evalúan primero.
 # «gracias» gana sobre ambigüedades; «hola que tal» cae en saludo.
@@ -31,6 +36,8 @@ _PRIORIDAD_INTENTS: tuple[str, ...] = (
     "estado_animo",
     "broma",
     "animo",
+    "navegacion",
+    "xp_niveles",
     "saludo",
     "fuera_de_tema",
 )
@@ -98,6 +105,20 @@ _PATRONES: dict[str, tuple[str, ...]] = {
         r"\ba tope\b",
         r"\bgenial vamos\b",
     ),
+    "navegacion": (
+        r"\bdonde (esta|estan|encuentro|encuentran|hay)\b",
+        r"\bcomo (uso|utilizo|navego|cambio|funciona|me muevo)\b",
+        r"\bsecciones?\b",
+        r"\bmenu\b",
+        r"\bnavegar\b",
+    ),
+    "xp_niveles": (
+        r"\bxp\b",
+        r"\bpuntos de experiencia\b",
+        r"\bsub[io] (de )?nivel\b",
+        r"\bniveles?\b",
+        r"\bracha\b",
+    ),
     "saludo": (
         r"\bhola+\b",
         r"\bhey\b",
@@ -135,9 +156,27 @@ _TERMINOS: dict[str, tuple[str, ...]] = {
     "estado_animo": ("estas", "andas", "cuentame estas"),
     "broma": ("chiste", "reir", "gracioso", "broma", "aburrido"),
     "animo": ("animo", "motivado", "motivada", "ganar", "tope", "vamos"),
+    "navegacion": (
+        "lecciones",
+        "seccion",
+        "secciones",
+        "navegar",
+        "menu",
+        "simulador",
+        "aprendizaje",
+        "misiones",
+        "ranking",
+    ),
+    "xp_niveles": ("xp", "experiencia", "racha", "nivel", "niveles"),
     "saludo": ("hola", "holaa", "hey", "buenas", "saludos"),
     "fuera_de_tema": ("clima", "tiempo", "noticias", "nobel", "receta", "cocina", "pelicula"),
 }
+
+# Estado de datos (fusión de CSVs + filas añadidas en caliente).
+_DATOS: dict[str, dict[str, list[str]]] | None = None
+_ARCHIVOS: list[str] = []
+_FILAS: int = 0
+_RNG = random.Random()  # sin semilla fija: varía en cada llamada
 
 
 def normalizar(texto: str) -> str:
@@ -152,33 +191,87 @@ def normalizar(texto: str) -> str:
     return t
 
 
-@lru_cache(maxsize=1)
-def _cargar_dataset() -> dict[str, dict[str, list[str]]]:
-    """Carga dataset_conversacion.csv (cacheado al primer uso).
+def _rutas_csv() -> list[Path]:
+    """Principal + extras conversacion_*.csv (mismo esquema de columnas)."""
+    rutas = [DATASET_PATH]
+    if DATA_DIR.is_dir():
+        for path in sorted(DATA_DIR.glob(EXTRA_GLOB)):
+            if path.resolve() != DATASET_PATH.resolve() and path.is_file():
+                rutas.append(path)
+    return rutas
 
-    Devuelve {intent: {"ejemplos": [...], "variantes": [...], "tonos": [...]}}
-    preservando el orden de primera aparición.
-    """
+
+def _filas_de(path: Path) -> list[dict[str, str]]:
+    if not path.is_file():
+        return []
+    out: list[dict[str, str]] = []
+    try:
+        with path.open("r", encoding="utf-8", newline="") as fh:
+            reader = csv.DictReader(fh)
+            for row in reader:
+                intent = (row.get("intent") or "").strip()
+                ejemplo = (row.get("ejemplo_usuario") or "").strip()
+                variante = (row.get("variante_respuesta") or "").strip()
+                tono = (row.get("tono") or "").strip()
+                if not intent or not ejemplo or not variante:
+                    continue
+                out.append(
+                    {
+                        "intent": intent,
+                        "ejemplo_usuario": ejemplo,
+                        "variante_respuesta": variante,
+                        "tono": tono,
+                    }
+                )
+    except Exception:
+        return []
+    return out
+
+
+def recargar() -> None:
+    """Fuerza la recarga de todos los CSV de conversación (tras añadir extras)."""
+    global _DATOS, _ARCHIVOS, _FILAS
     data: dict[str, dict[str, list[str]]] = {}
-    if not DATASET_PATH.is_file():
-        return data
-    with DATASET_PATH.open("r", encoding="utf-8", newline="") as fh:
-        reader = csv.DictReader(fh)
-        for row in reader:
-            intent = (row.get("intent") or "").strip()
-            ejemplo = (row.get("ejemplo_usuario") or "").strip()
-            variante = (row.get("variante_respuesta") or "").strip()
-            tono = (row.get("tono") or "").strip()
-            if not intent or not ejemplo or not variante:
-                continue
+    archivos: list[str] = []
+    filas = 0
+    for path in _rutas_csv():
+        rows = _filas_de(path)
+        if not rows and path == DATASET_PATH and not path.is_file():
+            continue
+        if path.is_file():
+            archivos.append(path.name)
+        for row in rows:
+            filas += 1
+            intent = row["intent"]
             bucket = data.setdefault(intent, {"ejemplos": [], "variantes": [], "tonos": []})
-            if ejemplo not in bucket["ejemplos"]:
-                bucket["ejemplos"].append(ejemplo)
-            if variante not in bucket["variantes"]:
-                bucket["variantes"].append(variante)
-            if tono and tono not in bucket["tonos"]:
-                bucket["tonos"].append(tono)
-    return data
+            if row["ejemplo_usuario"] not in bucket["ejemplos"]:
+                bucket["ejemplos"].append(row["ejemplo_usuario"])
+            if row["variante_respuesta"] not in bucket["variantes"]:
+                bucket["variantes"].append(row["variante_respuesta"])
+            if row["tono"] and row["tono"] not in bucket["tonos"]:
+                bucket["tonos"].append(row["tono"])
+    _DATOS = data
+    _ARCHIVOS = archivos
+    _FILAS = filas
+
+
+def _cargar_dataset() -> dict[str, dict[str, list[str]]]:
+    """Cache de la fusión de CSVs (principal + extras)."""
+    global _DATOS
+    if _DATOS is None:
+        recargar()
+    assert _DATOS is not None
+    return _DATOS
+
+
+def archivos_cargados() -> list[str]:
+    _cargar_dataset()
+    return list(_ARCHIVOS)
+
+
+def total_filas() -> int:
+    _cargar_dataset()
+    return _FILAS
 
 
 def variantes_de(intent: str) -> list[str]:
@@ -195,8 +288,8 @@ def intents_disponibles() -> list[str]:
     return list(_cargar_dataset().keys())
 
 
-def estadisticas() -> dict[str, int]:
-    """Conteos reales del dataset de conversación."""
+def estadisticas() -> dict[str, object]:
+    """Conteos reales del dataset de conversación (fusión de CSVs)."""
     data = _cargar_dataset()
     ejemplos = sum(len(v["ejemplos"]) for v in data.values())
     variantes = sum(len(v["variantes"]) for v in data.values())
@@ -204,7 +297,69 @@ def estadisticas() -> dict[str, int]:
         "intents": len(data),
         "ejemplos": ejemplos,
         "variantes": variantes,
+        "total_filas": _FILAS,
+        "archivos": list(_ARCHIVOS),
     }
+
+
+def resumen() -> dict[str, object]:
+    """Agregado para GET /conversacion (panel admin)."""
+    data = _cargar_dataset()
+    intents = [
+        {
+            "intent": intent,
+            "ejemplos": list(bucket.get("ejemplos", [])),
+            "variantes": list(bucket.get("variantes", [])),
+        }
+        for intent, bucket in data.items()
+    ]
+    return {
+        "intents": intents,
+        "total_filas": _FILAS,
+        "archivos": list(_ARCHIVOS),
+    }
+
+
+def agregar_fila(
+    intent: str,
+    ejemplo_usuario: str,
+    variante_respuesta: str,
+    tono: str = "",
+) -> dict[str, str]:
+    """Añade una fila al CSV principal y la registra en memoria."""
+    global _FILAS
+    fila = {
+        "intent": (intent or "").strip(),
+        "ejemplo_usuario": (ejemplo_usuario or "").strip(),
+        "variante_respuesta": (variante_respuesta or "").strip(),
+        "tono": (tono or "").strip(),
+    }
+    if not fila["intent"] or not fila["ejemplo_usuario"] or not fila["variante_respuesta"]:
+        raise ValueError("intent, ejemplo_usuario y variante_respuesta son obligatorios")
+    if len(fila["intent"]) > 300 or len(fila["ejemplo_usuario"]) > 300 or len(fila["variante_respuesta"]) > 300:
+        raise ValueError("Los textos no pueden superar 300 caracteres")
+
+    fieldnames = ["intent", "ejemplo_usuario", "variante_respuesta", "tono"]
+    nuevo = not DATASET_PATH.is_file()
+    with DATASET_PATH.open("a", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fieldnames, quoting=csv.QUOTE_MINIMAL)
+        if nuevo:
+            writer.writeheader()
+        writer.writerow(fila)
+
+    # Registra en memoria sin reabrir todo el disco si ya está cargado.
+    data = _cargar_dataset()
+    bucket = data.setdefault(
+        fila["intent"], {"ejemplos": [], "variantes": [], "tonos": []}
+    )
+    if fila["ejemplo_usuario"] not in bucket["ejemplos"]:
+        bucket["ejemplos"].append(fila["ejemplo_usuario"])
+    if fila["variante_respuesta"] not in bucket["variantes"]:
+        bucket["variantes"].append(fila["variante_respuesta"])
+    if fila["tono"] and fila["tono"] not in bucket["tonos"]:
+        bucket["tonos"].append(fila["tono"])
+    _FILAS += 1
+    return fila
 
 
 def _match_ejemplo(norm: str) -> str | None:
@@ -240,7 +395,11 @@ def _match_termino(norm: str) -> str | None:
         return None
     for intent in _PRIORIDAD_INTENTS:
         for term in _TERMINOS.get(intent, ()):
-            if term in tokens or term in norm:
+            # Palabra completa o prefijo de palabra (nivel ~ niveles).
+            # Evita falsos positivos por subcadena (p. ej. «xp» dentro de «explicame»).
+            if term in tokens:
+                return intent
+            if re.search(rf"\b{re.escape(term)}", norm):
                 return intent
     return None
 
@@ -283,8 +442,9 @@ _CONTADORES: dict[str, int] = {}
 def responder(mensaje: str, seed: int | None = None) -> str | None:
     """Elige una variante de respuesta para el intent detectado.
 
-    Con `seed` la elección es determinista (hash de mensaje+seed).
-    Sin `seed` rota por intent (contador) para que turnos sucesivos varíen.
+    Sin `seed` usa aleatoriedad real: cada llamada puede devolver una
+    variante distinta (no hay fórmula fija por mensaje).
+    Con `seed` la elección es determinista (hash de mensaje+seed) para tests.
     """
     intent = detectar(mensaje)
     if not intent:
@@ -295,11 +455,11 @@ def responder(mensaje: str, seed: int | None = None) -> str | None:
     if seed is not None:
         idx = _indice_variante(mensaje, seed, len(variantes))
     else:
-        idx = _CONTADORES.get(intent, 0) % len(variantes)
+        idx = _RNG.randrange(len(variantes))
         _CONTADORES[intent] = _CONTADORES.get(intent, 0) + 1
     return variantes[idx]
 
 
 def reiniciar_contadores() -> None:
-    """Útil en tests: limpia la rotación de variantes."""
+    """Útil en tests: limpia contadores de rotación."""
     _CONTADORES.clear()
