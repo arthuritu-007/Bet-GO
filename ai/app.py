@@ -132,6 +132,13 @@ class RecommendationsBody(BaseModel):
     usuario_id: int = Field(ge=1)
 
 
+class ConversacionFila(BaseModel):
+    intent: str = Field(min_length=1, max_length=300)
+    ejemplo_usuario: str = Field(min_length=1, max_length=300)
+    variante_respuesta: str = Field(min_length=1, max_length=300)
+    tono: str | None = Field(default=None, max_length=100)
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -351,6 +358,7 @@ def _build_status() -> dict:
             "intents": conv_stats.get("intents"),
             "ejemplos": conv_stats.get("ejemplos"),
             "variantes": conv_stats.get("variantes"),
+            "archivos": conv_stats.get("archivos", []),
         },
         "entrenamiento": entrenamiento,
         "advertencia": ADVERTENCIA,
@@ -378,6 +386,47 @@ def ai_status(x_ai_service_token: str | None = Header(default=None)) -> dict:
     """Estado completo del módulo IA para el frontend (contrato fijo)."""
     _check_token(x_ai_service_token)
     return _build_status()
+
+
+@app.get("/conversacion")
+def conversacion_list(
+    x_ai_service_token: str | None = Header(default=None),
+) -> dict:
+    """Agregado del dataset de conversación (CSV principal + extras)."""
+    _check_token(x_ai_service_token)
+    return conversacion_mod.resumen()
+
+
+@app.post("/conversacion")
+def conversacion_add(
+    body: ConversacionFila,
+    x_ai_service_token: str | None = Header(default=None),
+) -> dict:
+    """Añade una fila al CSV principal de conversación y la registra en memoria."""
+    _check_token(x_ai_service_token)
+    intent = (body.intent or "").strip()
+    ejemplo = (body.ejemplo_usuario or "").strip()
+    variante = (body.variante_respuesta or "").strip()
+    tono = (body.tono or "").strip() if body.tono else ""
+    if not intent or not ejemplo or not variante:
+        raise HTTPException(
+            status_code=422,
+            detail="intent, ejemplo_usuario y variante_respuesta no pueden estar vacíos",
+        )
+    if len(intent) > 300 or len(ejemplo) > 300 or len(variante) > 300:
+        raise HTTPException(
+            status_code=422,
+            detail="Los textos no pueden superar 300 caracteres",
+        )
+    try:
+        fila = conversacion_mod.agregar_fila(intent, ejemplo, variante, tono)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "ok": True,
+        "fila": fila,
+        "total_filas": conversacion_mod.total_filas(),
+    }
 
 
 

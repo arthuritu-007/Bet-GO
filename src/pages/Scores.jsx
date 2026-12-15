@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Newspaper, RefreshCw, Loader2, Swords } from 'lucide-react'
+import { Newspaper, RefreshCw, Loader2, Swords, CalendarDays, ChevronDown, ChevronUp } from 'lucide-react'
 import { useApi } from '../hooks/useAuth.jsx'
-import { api, xpLabel } from '../api/client.js'
+import { api } from '../api/client.js'
 import { probabilityFromOdd, impliedMargin } from '../utils/format.js'
 import { PageHeader, SectionHeader, Card, Tag, EmptyState, Button } from '../components/ui.jsx'
 import Ventana from '../components/Ventana.jsx'
+import { MatchCard } from '../components/MatchCards.jsx'
 
 const LEAGUE_FILTERS = [
   { id: 'todos', label: 'Todos' },
@@ -17,18 +18,47 @@ const LEAGUE_FILTERS = [
   { id: 'NHL', label: 'NHL' },
 ]
 
+function dayKey(fecha) {
+  const d = fecha ? new Date(fecha) : null
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : 'sin-fecha'
+}
+
+function dayLabel(fecha) {
+  const d = fecha ? new Date(fecha) : null
+  if (!d || Number.isNaN(d.getTime())) return 'Por confirmar'
+  const hoy = new Date()
+  const dif = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate())) / 86400000)
+  if (dif === 0) return 'Hoy'
+  if (dif === 1) return 'Mañana'
+  if (dif === -1) return 'Ayer'
+  return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+
+function groupByDay(matches) {
+  const map = new Map()
+  for (const m of matches) {
+    const key = dayKey(m.fecha)
+    if (!map.has(key)) map.set(key, { key, label: dayLabel(m.fecha), items: [] })
+    map.get(key).items.push(m)
+  }
+  return [...map.values()]
+}
+
 export default function Scores({ search, onNavigate, notify, user }) {
   const matches = useApi('/matches')
   const [league, setLeague] = useState('todos')
   const [selected, setSelected] = useState(null)
+  const [dayLimit, setDayLimit] = useState(3)
+  const [showFinished, setShowFinished] = useState(false)
   const q = (search || '').toLowerCase()
 
   const all = Array.isArray(matches.data) ? matches.data : matches.data?.items || []
   const filtered = all.filter((m) => {
     const okLeague = league === 'todos' || (m.liga || '').toLowerCase().includes(league.toLowerCase())
-    const okQuery = !q || `${m.equipo_local} ${m.equipo_visit} ${m.liga}`.toLowerCase().includes(q)
+    const okQuery = !q || `${m.equipo_local} ${m.equipo_visitante} ${m.liga}`.toLowerCase().includes(q)
     return okLeague && okQuery
   })
+
   const live = filtered.filter((m) => m.estado === 'en_vivo')
   const upcoming = filtered
     .filter((m) => m.estado === 'programado')
@@ -36,6 +66,11 @@ export default function Scores({ search, onNavigate, notify, user }) {
   const finished = filtered
     .filter((m) => m.estado === 'finalizado')
     .sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0))
+
+  const upcomingGroups = groupByDay(upcoming)
+  const visibleGroups = upcomingGroups.slice(0, dayLimit)
+  const finishedGroups = groupByDay(finished)
+  const visibleFinished = showFinished ? finishedGroups.slice(0, 2) : []
 
   async function sync() {
     try {
@@ -49,42 +84,12 @@ export default function Scores({ search, onNavigate, notify, user }) {
     }
   }
 
-  function TeamLogo({ src, name }) {
-    if (src) {
-      return <img className="match-logo" src={src} alt={name || ''} loading="lazy" />
-    }
-    return <span className="match-logo match-logo-fallback">{(name || '?').trim().charAt(0).toUpperCase()}</span>
-  }
-
-  function MatchRow({ m }) {
-    return (
-      <button type="button" className="lesson-row" onClick={() => setSelected(m)}>
-        <span className="match-logos">
-          <TeamLogo src={m.logo_local} name={m.equipo_local} />
-          <TeamLogo src={m.logo_visit} name={m.equipo_visit} />
-        </span>
-        <span className="meta">
-          <strong>
-            {m.equipo_local} vs {m.equipo_visit}
-          </strong>
-          <small>
-            {m.liga} ·{' '}
-            {m.fecha ? new Date(m.fecha).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Por confirmar'}
-            {m.estado === 'finalizado' ? ` · ${m.marcador_local}-${m.marcador_visit}` : ''}
-            {m.estado === 'en_vivo' ? ' · EN VIVO' : ''}
-          </small>
-        </span>
-        {m.cuota_local ? <Tag tone="lime">{Number(m.cuota_local).toFixed(2)}</Tag> : <Tag>—</Tag>}
-      </button>
-    )
-  }
-
   return (
     <>
       <PageHeader
         eyebrow="Deportes"
         title="Scores y partidos"
-        description="Calendario y resultados con datos reales de ESPN, convertidos en cuotas decimales para el análisis educativo."
+        description="Calendario y resultados con datos reales de ESPN y OpenLigaDB, organizados por día y convertidos en cuotas decimales para el análisis educativo."
         action={
           user.rol !== 'usuario' ? (
             <Button variant="secondary" size="sm" style={{ marginTop: 12 }} onClick={sync}>
@@ -94,12 +99,34 @@ export default function Scores({ search, onNavigate, notify, user }) {
         }
       />
 
-      <div className="tabs" style={{ marginBottom: 24 }}>
+      <div className="tabs" style={{ marginBottom: 18 }}>
         {LEAGUE_FILTERS.map((l) => (
-          <button key={l.id} type="button" className={`tab ${league === l.id ? 'active' : ''}`} onClick={() => setLeague(l.id)}>
+          <button key={l.id} type="button" className={`tab ${league === l.id ? 'active' : ''}`} onClick={() => { setLeague(l.id); setDayLimit(3) }}>
             {l.label}
           </button>
         ))}
+      </div>
+
+      <div className="info-strip">
+        <Card>
+          <p className="eyebrow">Cómo leer las cuotas</p>
+          <p className="muted small">
+            La probabilidad implícita es 1 / cuota decimal. Si sumas las implícitas de todos los resultados, el total supera el
+            100%: ese exceso es el margen del mercado.
+          </p>
+          <Button variant="secondary" size="sm" style={{ marginTop: 10 }} onClick={() => onNavigate('learn')}>
+            Ver lección de cuotas
+          </Button>
+        </Card>
+        <Card>
+          <p className="eyebrow">
+            <Swords size={12} style={{ verticalAlign: -2 }} /> Práctica
+          </p>
+          <p className="muted small">
+            Selecciona un partido para ver su detalle con estadísticas y probabilidades, o envíalo directamente al simulador con
+            el resultado que analices.
+          </p>
+        </Card>
       </div>
 
       {matches.loading ? (
@@ -109,52 +136,91 @@ export default function Scores({ search, onNavigate, notify, user }) {
           </span>
         </Card>
       ) : (
-        <div className="home-grid">
-          <div className="stack" style={{ gap: 24 }}>
-            <section>
-              <SectionHeader eyebrow="En juego" title={`Partidos en vivo (${live.length})`} />
-              {live.length ? live.map((m) => <MatchRow key={m.id} m={m} />) : <Card><EmptyState title="Ahora mismo sin partidos en vivo" text="Consulta la agenda o los resultados recientes." /></Card>}
+        <>
+          {live.length ? (
+            <section className="day-section">
+              <div className="day-head">
+                <h3>En juego</h3>
+                <span className="muted">{live.length} partido(s) en vivo ahora mismo</span>
+              </div>
+              <div className="match-grid">
+                {live.map((m) => (
+                  <MatchCard key={m.id} m={m} onOpen={() => setSelected(m)} onSimulate={() => onNavigate('simulation')} />
+                ))}
+              </div>
             </section>
-            <section>
-              <SectionHeader eyebrow="Agenda" title={`Próximos (${upcoming.length})`} />
-              {upcoming.length ? upcoming.map((m) => <MatchRow key={m.id} m={m} />) : <Card><EmptyState title="Sin próximos partidos" text="Sincroniza las ligas para cargar el calendario." /></Card>}
-            </section>
-            <section>
-              <SectionHeader eyebrow="Resultados" title={`Finalizados (${finished.length})`} />
-              {finished.length ? finished.map((m) => <MatchRow key={m.id} m={m} />) : <Card><EmptyState title="Sin resultados recientes" text="Los resultados reales cargan con la sincronización." /></Card>}
-            </section>
-          </div>
-
-          <div className="stack" style={{ gap: 24 }}>
-            <Card>
-              <p className="eyebrow">Cómo leer las cuotas</p>
-              <p className="muted" style={{ fontSize: 13.5, margin: '10px 0 14px' }}>
-                La probabilidad implícita es 1 / cuota decimal. Si sumas las implícitas de todos los resultados, el total supera el 100%: ese exceso es el margen del mercado.
-              </p>
-              <Button variant="secondary" size="sm" onClick={() => onNavigate('learn')}>
-                Ver lección de cuotas
-              </Button>
+          ) : (
+            <Card style={{ marginBottom: 24 }}>
+              <EmptyState title="Ahora mismo sin partidos en vivo" text="Consulta la agenda por días o los resultados recientes." />
             </Card>
-            <Card>
-              <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-                <Swords size={18} color="var(--accent)" style={{ marginTop: 2 }} />
-                <div>
-                  <p className="eyebrow">Práctica</p>
-                  <p className="muted small">
-                    Selecciona un partido para ver su detalle y abrir directamente el simulador con el resultado que analices.
-                  </p>
+          )}
+
+          <section className="day-section">
+            <div className="day-head">
+              <h3>Agenda</h3>
+              <span className="muted">
+                <CalendarDays size={12} style={{ verticalAlign: -2 }} /> {upcoming.length} próximos en {upcomingGroups.length} jornada(s)
+              </span>
+            </div>
+
+            {visibleGroups.map((g) => (
+              <div key={g.key} style={{ marginBottom: 22 }}>
+                <div className="row-between" style={{ marginBottom: 10 }}>
+                  <h4 style={{ fontSize: 15, textTransform: 'capitalize' }}>{g.label}</h4>
+                  <span className="muted small">{g.items.length} partido(s)</span>
+                </div>
+                <div className="match-grid">
+                  {g.items.map((m) => (
+                    <MatchCard key={m.id} m={m} onOpen={() => setSelected(m)} onSimulate={() => onNavigate('simulation')} />
+                  ))}
                 </div>
               </div>
-            </Card>
-          </div>
-        </div>
+            ))}
+
+            {dayLimit < upcomingGroups.length ? (
+              <Button variant="secondary" onClick={() => setDayLimit((n) => n + 3)}>
+                <ChevronDown size={14} /> Ver más días ({upcomingGroups.length - dayLimit} jornadas)
+              </Button>
+            ) : upcomingGroups.length ? (
+              <p className="muted small">Has visto todas las jornadas de la agenda.</p>
+            ) : (
+              <EmptyState title="Sin próximos partidos" text="Sincroniza las ligas para cargar el calendario." />
+            )}
+          </section>
+
+          <section className="day-section">
+            <div className="day-head">
+              <h3>Resultados</h3>
+              <button type="button" className="section-link" onClick={() => setShowFinished((v) => !v)}>
+                {showFinished ? <ChevronUp size={13} style={{ verticalAlign: -2 }} /> : <ChevronDown size={13} style={{ verticalAlign: -2 }} />}
+                {showFinished ? ' Ocultar resultados' : ` Ver resultados recientes (${finished.length})`}
+              </button>
+            </div>
+            {visibleFinished.map((g) => (
+              <div key={g.key} style={{ marginBottom: 22 }}>
+                <div className="row-between" style={{ marginBottom: 10 }}>
+                  <h4 style={{ fontSize: 15, textTransform: 'capitalize' }}>{g.label}</h4>
+                  <span className="muted small">{g.items.length} partido(s)</span>
+                </div>
+                <div className="match-grid">
+                  {g.items.map((m) => (
+                    <MatchCard key={m.id} m={m} onOpen={() => setSelected(m)} />
+                  ))}
+                </div>
+              </div>
+            ))}
+            {showFinished && finishedGroups.length > 2 ? (
+              <p className="muted small">Mostrando las jornadas más recientes. Usa los filtros de liga para acotar la búsqueda.</p>
+            ) : null}
+          </section>
+        </>
       )}
 
       <Ventana
         open={!!selected}
         onClose={() => setSelected(null)}
         eyebrow={selected?.liga}
-        title={selected ? `${selected.equipo_local} vs ${selected.equipo_visit}` : ''}
+        title={selected ? `${selected.equipo_local} vs ${selected.equipo_visitante}` : ''}
         subtitle={selected?.fecha ? new Date(selected.fecha).toLocaleString('es-ES', { dateStyle: 'full', timeStyle: 'short' }) : ''}
         size="md"
         footer={
@@ -162,31 +228,51 @@ export default function Scores({ search, onNavigate, notify, user }) {
             <Button variant="secondary" onClick={() => setSelected(null)}>
               Cerrar
             </Button>
-            <Button
-              onClick={() => {
-                setSelected(null)
-                onNavigate('simulation')
-              }}
-            >
-              <Newspaper size={15} /> Simular este escenario
-            </Button>
+            {selected?.estado !== 'finalizado' ? (
+              <Button
+                onClick={() => {
+                  setSelected(null)
+                  onNavigate('simulation')
+                }}
+              >
+                <Newspaper size={15} /> Simular este escenario
+              </Button>
+            ) : null}
           </>
         }
       >
         {selected ? (
           <>
             <div className="detail-hero">
-              <div className="row-between" style={{ flexWrap: 'wrap', gap: 10 }}>
-                <div className="row" style={{ gap: 12 }}>
-                  {selected.logo_local ? <img src={selected.logo_local} alt="" style={{ width: 44, height: 44 }} /> : null}
-                  <strong style={{ fontSize: 17 }}>{selected.equipo_local}</strong>
-                  <span className="muted">vs</span>
-                  <strong style={{ fontSize: 17 }}>{selected.equipo_visit}</strong>
-                  {selected.logo_visit ? <img src={selected.logo_visit} alt="" style={{ width: 44, height: 44 }} /> : null}
+              <div className="match-card-teams">
+                <div className="mc-team">
+                  {selected.logo_local ? (
+                    <img className="mc-logo" src={selected.logo_local} alt="" />
+                  ) : (
+                    <span className="mc-logo mc-logo-fb">{(selected.equipo_local || '?').charAt(0)}</span>
+                  )}
+                  <strong>{selected.equipo_local}</strong>
                 </div>
-                <Tag tone={selected.estado === 'en_vivo' ? 'mint' : 'neutral'}>
-                  {selected.estado === 'en_vivo' ? 'EN VIVO' : selected.estado === 'finalizado' ? `FINAL ${selected.marcador_local}-${selected.marcador_visit}` : 'PROGRAMADO'}
-                </Tag>
+                <div className="mc-vs">
+                  {selected.marcador_local != null ? (
+                    <span className="mc-score">
+                      {selected.marcador_local} - {selected.marcador_visit}
+                    </span>
+                  ) : (
+                    <span className="mc-vs-txt">VS</span>
+                  )}
+                  <small>
+                    {selected.estado === 'en_vivo' ? 'EN VIVO' : selected.estado === 'finalizado' ? 'FINALIZADO' : 'PRÓXIMO'}
+                  </small>
+                </div>
+                <div className="mc-team">
+                  {selected.logo_visit ? (
+                    <img className="mc-logo" src={selected.logo_visit} alt="" />
+                  ) : (
+                    <span className="mc-logo mc-logo-fb">{(selected.equipo_visitante || '?').charAt(0)}</span>
+                  )}
+                  <strong>{selected.equipo_visitante}</strong>
+                </div>
               </div>
             </div>
 
@@ -197,7 +283,7 @@ export default function Scores({ search, onNavigate, notify, user }) {
                   {[
                     ['Local', selected.cuota_local],
                     ['Empate', selected.cuota_empate],
-                    ['Visitante', selected.cuota_visit],
+                    ['Visitante', selected.cuota_visitante ?? selected.cuota_visit],
                   ].map(([label, odd]) =>
                     odd ? (
                       <div key={label} className="odd-cell">
@@ -211,7 +297,7 @@ export default function Scores({ search, onNavigate, notify, user }) {
                 <p className="muted small">
                   Margen del mercado:{' '}
                   <strong style={{ color: 'var(--accent)' }}>
-                    {impliedMargin([Number(selected.cuota_local), Number(selected.cuota_empate), Number(selected.cuota_visit)].filter(Boolean))}%
+                    {impliedMargin([Number(selected.cuota_local), Number(selected.cuota_empate), Number(selected.cuota_visitante ?? selected.cuota_visit)].filter(Boolean))}%
                   </strong>
                 </p>
               </>
@@ -222,9 +308,8 @@ export default function Scores({ search, onNavigate, notify, user }) {
             <div className="detail-hero" style={{ marginTop: 18 }}>
               <p className="eyebrow">Datos</p>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-                <Tag>{selected.id_externo ? `ESPN #${selected.id_externo}` : 'Registro interno'}</Tag>
+                <Tag>{selected.id_externo ? `Fuente #${selected.id_externo}` : 'Registro interno'}</Tag>
                 <Tag>{selected.liga}</Tag>
-                {selected.posesion_local != null ? <Tag tone="mint">Posesión {selected.posesion_local}% / {selected.posesion_visit}%</Tag> : null}
               </div>
             </div>
           </>

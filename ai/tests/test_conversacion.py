@@ -52,10 +52,23 @@ def test_gracias_gana_sobre_ambiguedades():
 
 def test_responder_devuelve_variante_del_dataset():
     variantes = conversacion.variantes_de("saludo")
-    assert len(variantes) >= 3
+    assert len(variantes) >= 15
     resp = conversacion.responder("hola")
     assert resp in variantes
     assert resp.strip()
+
+
+def test_rotacion_hola_varia_entre_llamadas():
+    """20 llamadas a «hola» deben observar más de 1 variante distinta."""
+    conversacion.reiniciar_contadores()
+    respuestas = [conversacion.responder("hola") for _ in range(20)]
+    assert all(r for r in respuestas)
+    distintas = set(respuestas)
+    assert len(distintas) > 1, f"se repitió siempre la misma variante: {respuestas[0]!r}"
+
+
+def test_saludo_tiene_al_menos_15_variantes():
+    assert len(conversacion.variantes_de("saludo")) >= 15
 
 
 def test_responder_rota_entre_variantes():
@@ -65,8 +78,11 @@ def test_responder_rota_entre_variantes():
     variantes = conversacion.variantes_de("saludo")
     assert r1 in variantes
     assert r2 in variantes
-    # Con contador rotativo, dos saludos seguidos suelen ser distintos
-    assert r1 != r2 or len(variantes) == 1
+    # Con aleatoriedad real, una tanda amplia casi seguro da variantes distintas
+    vistas = {r1, r2}
+    for _ in range(12):
+        vistas.add(conversacion.responder("hola"))
+    assert len(vistas) > 1 or len(variantes) == 1
 
 
 def test_responder_con_seed_es_determinista():
@@ -78,9 +94,21 @@ def test_responder_con_seed_es_determinista():
 
 def test_estadisticas_dataset():
     stats = conversacion.estadisticas()
-    assert stats["intents"] >= 8
-    assert stats["ejemplos"] >= 20
-    assert stats["variantes"] >= 15
+    assert stats["intents"] >= 10
+    assert stats["ejemplos"] >= 40
+    assert stats["variantes"] >= 50
+    assert stats["total_filas"] >= 90
+    assert isinstance(stats["archivos"], list) and stats["archivos"]
+
+
+def test_intents_nuevos_detectan():
+    assert conversacion.detectar("dónde están las lecciones") == "navegacion"
+    assert conversacion.detectar("cómo uso la app") == "navegacion"
+    assert conversacion.detectar("dónde está el simulador") == "navegacion"
+    assert conversacion.detectar("cómo cambio el tema") == "navegacion"
+    assert conversacion.detectar("cómo gano XP") == "xp_niveles"
+    assert conversacion.detectar("para qué sirve la racha") == "xp_niveles"
+    assert conversacion.detectar("cómo subo de nivel") == "xp_niveles"
 
 
 # ---------------------------------------------------------------------------
@@ -166,6 +194,30 @@ def test_fuera_de_tema_no_inventa_leccion(client, auth_headers):
         or "material" in low
         or "no" in low
     )
+
+
+def test_navegacion_via_assistant(client, auth_headers):
+    r = client.post(
+        "/assistant", json={"mensaje": "dónde está el simulador"}, headers=auth_headers
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["proveedor"] == "conversacion_local"
+    assert data["fuentes"] == []
+    low = data["respuesta"].lower()
+    secciones = ("simulación", "simulacion", "aprendizaje", "scores", "perfil", "ajustes", "inicio", "ranking", "misiones", "fantasy")
+    assert any(s in low for s in secciones), f"la variante debe orientar sobre una sección de la app: {low}"
+    assert conversacion.detectar("dónde está el simulador") == "navegacion"
+
+
+def test_xp_niveles_via_assistant(client, auth_headers):
+    r = client.post("/assistant", json={"mensaje": "cómo gano XP"}, headers=auth_headers)
+    assert r.status_code == 200
+    data = r.json()
+    assert data["proveedor"] == "conversacion_local"
+    low = data["respuesta"].lower()
+    assert "xp" in low
+    assert conversacion.detectar("cómo gano XP") == "xp_niveles"
 
 
 # ---------------------------------------------------------------------------

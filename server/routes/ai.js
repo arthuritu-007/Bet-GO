@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { authRequired, requireRole } from '../auth.js';
 import {
-  HttpError, reqString, optInt, optNumber, optEnum, reqEnum, queryInt,
+  HttpError, reqString, optString, optInt, optNumber, optEnum, reqEnum, queryInt,
 } from '../validate.js';
 
 const AI_URL = () => (process.env.AI_SERVICE_URL || 'http://127.0.0.1:8001').replace(/\/$/, '');
@@ -137,6 +137,32 @@ export default function aiRoutes() {
 
       const data = await callAi('/ml/analyze-scenario', { body: payload });
       res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // GET /ai/conversacion — dataset de conversación cargado (gestión admin)
+  router.get('/ai/conversacion', authRequired, requireRole('admin', 'editor'), async (req, res, next) => {
+    try {
+      const data = await callAi('/conversacion', { method: 'GET' });
+      res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // POST /ai/conversacion — añade una entrada al dataset de conversación (persiste en CSV)
+  router.post('/ai/conversacion', authRequired, requireRole('admin', 'editor'), async (req, res, next) => {
+    try {
+      const intent = reqString(req.body, 'intent', { min: 2, max: 40 });
+      const ejemplo = reqString(req.body, 'ejemplo_usuario', { min: 1, max: 300 });
+      const variante = reqString(req.body, 'variante_respuesta', { min: 1, max: 300 });
+      const tono = optString(req.body, 'tono', { max: 40 }) || 'neutro';
+      const data = await callAi('/conversacion', {
+        body: { intent, ejemplo_usuario: ejemplo, variante_respuesta: variante, tono },
+      });
+      res.status(201).json(data);
     } catch (err) {
       next(err);
     }
