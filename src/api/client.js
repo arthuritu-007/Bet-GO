@@ -86,8 +86,12 @@ export const api = {
 
 export const auth = {
   login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password } }),
-  register: (nombre, email, password) => request('/auth/register', { method: 'POST', body: { nombre, email, password } }),
+  register: (nombre, email, password, extra = {}) =>
+    request('/auth/register', { method: 'POST', body: { nombre, email, password, ...extra } }),
   logout: () => request('/auth/logout', { method: 'POST' }),
+  sendSms: (telefono) => request('/auth/sms/send', { method: 'POST', body: { telefono } }),
+  verifySms: (codigo) => request('/auth/sms/verify', { method: 'POST', body: { codigo } }),
+  recover: (payload) => request('/auth/recover', { method: 'POST', body: payload }),
 }
 
 export const xpLabel = (xp) => new Intl.NumberFormat('es-ES').format(Math.round(xp))
