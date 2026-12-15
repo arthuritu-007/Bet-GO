@@ -186,3 +186,20 @@ npm test
 ## Licencia
 
 Distribuido bajo la licencia [MIT](LICENSE).
+
+## Verificación por SMS (pruebas)
+
+El registro y la recuperación de contraseña incluyen verificación por SMS (Textbelt):
+
+- **Número de prueba precargado**: 2711732174 (se normaliza a +522711732174).
+- **Código fijo de pruebas**: 482910 (igual para registro, recuperación y futuros registros).
+- **1 SMS real al día** como máximo: el primer envío exitoso del día es real y el resto se simula declarándolo en pantalla. Si el proveedor no permite el envío (país bloqueado o sin créditos), el sistema simula el envío y el flujo continúa.
+- **Configuración**: pon tu API key de Textbelt en server/sms.env (no se sube a git):
+
+`
+SMS_API_KEY=tu_clave_textbelt
+SMS_FIXED_CODE=482910
+SMS_TEST_PHONE=2711732174
+`
+
+Nota: la clave gratuita 	extbelt (1 SMS/día) está deshabilitada para México; para envíos reales hace falta una key con créditos (https://textbelt.com/purchase).

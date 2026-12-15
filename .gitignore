@@ -7,3 +7,4 @@ _src
 .vscode/*
 !.vscode/extensions.json
 *.bak
+server/sms.env

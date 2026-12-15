@@ -165,3 +165,23 @@ Pasarela autenticada del backend hacia el servicio de IA (i/, FastAPI en http:/
 
 - El asistente amplía su cobertura conversacional (saludos, despedidas, agradecimientos, ánimos, capacidades, identidad, fuera de tema) con un **dataset de conversación** (i/data/dataset_conversacion.csv) de variantes naturales. El campo proveedor puede ser \"llm\", \"recuperacion_local\" (contenido del curso) o \"conversacion_local\" (capa conversacional honesta, nunca un LLM simulado).
 - El laboratorio de pruebas del módulo vive en **Administración ? IA** (estado, métricas, datasets, consola de pruebas del asistente, análisis de escenarios y recomendaciones).
+
+---
+
+## Verificación por SMS (Textbelt) — sistema de pruebas
+
+Integración para **registro** y **recuperación de contraseña** con verificación por SMS.
+
+| Método | Ruta | Auth | Descripción |
+| --- | --- | --- | --- |
+| POST | /auth/sms/send | — | {telefono} ? envía el código por SMS (Textbelt). Respuesta: {envio: 'real'\|'simulado', motivo?, telefono_normalizado, codigo_prueba, detalle}. |
+| POST | /auth/sms/verify | — | {codigo} ? 200 {ok:true} o 400 si el código no coincide. |
+| POST | /auth/register | — | Acepta 	elefono + codigo_sms: si viene teléfono, el código SMS es obligatorio y debe ser válido (400 si no). Sin teléfono, registro normal. |
+| POST | /auth/recover | — | {email, telefono, codigo_sms, password_nueva} ? restablece la contraseña (400 código inválido, 404 correo inexistente) e invalida las sesiones abiertas del usuario. |
+
+### Reglas del sistema de pruebas
+
+- **Código fijo** 482910 (configurable con SMS_FIXED_CODE): el mismo para registro, recuperación y futuros registros.
+- **Número de prueba** 2711732174 (precargado en el formulario; SMS_TEST_PHONE para cambiarlo). Se normaliza a E.164 (+52…).
+- **1 SMS real al día** como máximo (cuota global): el primer envío exitoso del día es real; los siguientes se **simulan** y lo declaran (envio: 'simulado', motivo: 'cuota_diaria'). Si el proveedor rechaza el envío (sin saldo, país bloqueado, red), también se simula declarando el motivo — el flujo nunca se rompe.
+- **Configuración**: SMS_API_KEY en server/sms.env (archivo local, excluido de git) o en variables de entorno. La clave gratuita 	extbelt tiene 1 SMS/día pero está bloqueada para México; para envíos reales se usa una API key con créditos (https://textbelt.com/purchase). La clave nunca llega al cliente.
